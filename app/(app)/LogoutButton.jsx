@@ -10,7 +10,7 @@ export default function LogoutButton() {
     >
       <button
         type="submit"
-        className="rounded-md border border-stone-300 px-3 py-1.5 text-sm text-stone-700 hover:bg-stone-100"
+        className="w-full rounded-md border border-stone-600 px-3 py-1.5 text-sm text-stone-200 hover:bg-stone-800"
       >
         Keluar
       </button>

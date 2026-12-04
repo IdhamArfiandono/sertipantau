@@ -1,6 +1,6 @@
-// Kerangka halaman setelah login: navigasi atas + isi halaman.
-// Folder "(app)" adalah route group: tidak muncul di URL, hanya
-// mengelompokkan halaman yang memakai layout yang sama.
+// Kerangka halaman setelah login: sidebar di kiri (di layar kecil menjadi bar atas)
+// dan isi halaman di kanan. Folder "(app)" adalah route group: tidak muncul di URL,
+// hanya mengelompokkan halaman yang memakai layout yang sama.
 import { requireUser } from "@/lib/auth/session";
 import { ROLE_LABELS } from "@/lib/auth/permissions";
 import LogoutButton from "./LogoutButton";
@@ -11,25 +11,32 @@ export default async function AppLayout({ children }) {
 
   // Menu Monitoring (khusus admin & pengawas) ditambahkan di Tahap 7.
   const links = [
-    { href: "/dashboard", label: "Dashboard" },
-    { href: "/clients", label: "Klien" },
+    { href: "/dashboard", label: "Dashboard", icon: "dashboard" },
+    { href: "/clients", label: "Klien", icon: "clients" },
   ];
 
   return (
-    <>
-      <header className="border-b border-stone-200 bg-white">
-        <div className="mx-auto flex w-full max-w-6xl items-center gap-6 px-6 py-3">
-          <span className="font-semibold text-stone-900">SertiPantau</span>
-          <NavLinks links={links} />
-          <div className="ml-auto flex items-center gap-3 text-sm text-stone-600">
-            <span>
-              {user.username} <span className="text-stone-400">({ROLE_LABELS[user.role]})</span>
-            </span>
-            <LogoutButton />
-          </div>
+    <div className="flex flex-1 flex-col md:flex-row">
+      <aside className="flex shrink-0 flex-col gap-4 bg-stone-900 px-4 py-4 text-stone-300 md:sticky md:top-0 md:h-screen md:w-60 md:gap-6 md:py-6">
+        <div className="px-2">
+          <p className="text-lg font-semibold text-white">SertiPantau</p>
+          <p className="text-xs text-stone-400">Sertifikasi Kopi Lestari</p>
         </div>
-      </header>
-      <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col p-6">{children}</div>
-    </>
+
+        <NavLinks links={links} />
+
+        <div className="flex items-center justify-between gap-2 border-t border-stone-700 px-2 pt-4 md:mt-auto md:flex-col md:items-stretch">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-medium text-white">{user.username}</p>
+            <p className="text-xs text-stone-400">{ROLE_LABELS[user.role]}</p>
+          </div>
+          <LogoutButton />
+        </div>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col p-6 md:p-8">
+        <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col">{children}</div>
+      </div>
+    </div>
   );
 }
