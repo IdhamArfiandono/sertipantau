@@ -41,3 +41,34 @@ Perintah `db:*` membaca `.env.local` lewat `dotenv-cli`. Jangan memakai `npx pri
 - `npm test` dan `npm run build` lulus
 - Bisa dicoba dengan ketiga akun demo (admin, pengawas, lembaga)
 - Tidak ada rahasia atau data nyata di repo
+
+## Progress (update per 2026-12-04)
+
+Tahap 1–4 selesai (lihat SPEC.md bagian 10). **Berikutnya: Tahap 5 (Daftar Klien + detail).**
+
+- Live: https://sertipantau.vercel.app (auto-deploy dari push ke `main` di GitHub `IdhamArfiandono/sertipantau`)
+- Neon sudah dimigrasi dan di-seed (8 LS, 200 klien, 542 penilikan, 34 libur, 5 resolusi, 3 akun `admin`/`pengawas`/`lembaga` password `demo1234`; akun `lembaga` terikat ke "PT Sertifika Nusantara")
+- Env Vercel: `DATABASE_URL`, `DIRECT_URL`, `AUTH_SECRET`. Lokal (`.env.local`) juga `AUTH_TRUST_HOST=true`. Jangan menulis `AUTH_URL=""` (kosong membuat login gagal)
+
+### Struktur yang sudah ada
+- `lib/rules/` business rules murni + test. Tanggal diproses sebagai string `YYYY-MM-DD` (UTC) lewat `lib/rules/dates.js`. Fungsi mengembalikan string tanggal, bukan `Date`
+- `lib/seed/seedDatabase.js` logika seed (dipakai `prisma/seed.js` dan nanti `POST /api/demo/reset`)
+- `lib/auth/permissions.js` aturan akses murni + test: `canAccessPath`, `clientScopeWhere(user)` (lembaga → `{ lembagaId }`, fail closed), `canEditClient`, `canDeleteClient`, `canResolveViolation` (hanya admin), `safeRedirectPath`
+- `lib/auth/session.js` (server-only): `getCurrentUser`, `requireUser`, `requireRole(roles)` untuk halaman; `requireApiUser(roles)` untuk Route Handler (kembalikan `{ user }` atau `{ response }`)
+- `auth.config.js` (ringan, dipakai proxy; berisi callbacks `jwt`/`session`/`authorized`, `trustHost: true`), `auth.js` (Credentials + Prisma + bcrypt), `proxy.js` (Next 16: pengganti `middleware.js`)
+- `app/login/` (form + Server Action), `app/dashboard/page.js` (sementara: nama user + tombol Keluar), `app/LogoutButton.jsx`
+- Stage `Resolution`: `"sertifikat"` dan `"penilikan_N"`
+
+### Keputusan
+- Tidak ada label "demo", banner, atau panel akun demo di UI. Info akun demo hanya di README (Tahap 8)
+- `cacheComponents` dan `partialPrefetching` dimatikan di `next.config.mjs` (semua halaman bergantung sesi)
+- Tandai pelanggaran "sudah ditindaklanjuti" hanya admin
+- next-auth dikunci ke `5.0.0-beta.32`
+- Commit: author `Idham Arfiandono <m.idhamarf@gmail.com>`, **tanpa** baris `Co-Authored-By` Claude
+
+### Catatan teknis
+- Next.js 16.5: baca `node_modules/next/dist/docs/` sebelum memakai API (lihat AGENTS.md). `searchParams` di page adalah Promise
+- Kalau `npm test` tiba-tiba gagal semua dengan `Cannot read properties of undefined (reading 'config')`, jalankan ulang. Penyebabnya belum diketahui, bukan bug kode
+- Kalau laptop/sesi mati: cek file berisi null byte dan `node_modules/.bin`; perbaiki dengan `rm -rf node_modules && npm ci`
+- Saat membuat endpoint reset: seed harus memakai `TRUNCATE ... RESTART IDENTITY CASCADE` agar id user/lembaga tetap sama (JWT menyimpan id; id baru membuat sesi lama rusak)
+- `npm audit`: 4 high dari Prisma CLI (dev only), perbaikannya butuh Prisma 7, sengaja dibiarkan
