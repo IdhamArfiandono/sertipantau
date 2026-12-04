@@ -117,7 +117,7 @@ Pelanggaran yang ada di tabel `Resolution` ditampilkan sebagai "Sudah ditindakla
 4. **Monitoring** (`/monitoring`, admin & pengawas)
    - Daftar pelanggaran dari rule 5.2 dan 5.5, badge status, rekomendasi tindakan (5.6)
    - Filter: jenis pelanggaran, jenis usaha, LS
-   - Tombol "Tandai sudah ditindaklanjuti" (tanggal + catatan)
+   - Tombol "Tandai sudah ditindaklanjuti" (tanggal + catatan), **hanya admin**. Pengawas mengajukan tindak lanjut ke admin di luar aplikasi.
 5. *(Opsional, jika sempat)* **Import Excel sederhana**: upload file kecil (maks ±500 baris), diproses langsung dalam satu request, lalu tampilkan ringkasan berhasil/gagal per baris. Sediakan template.
 
 **Ditunda:** audit log, manajemen user, modul Laporan, import berat via queue, Docker, CI.
