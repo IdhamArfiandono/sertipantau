@@ -186,7 +186,7 @@ export default async function ClientsPage({ searchParams }) {
       </form>
 
       <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white">
-        <table className="w-full text-left text-sm">
+        <table className="w-full text-left text-sm [&_td:not(:first-child)]:whitespace-nowrap [&_th]:whitespace-nowrap">
           <thead className="border-b border-stone-200 bg-stone-50 text-stone-600">
             <tr>
               <th className="px-4 py-2 font-medium">Nama klien</th>

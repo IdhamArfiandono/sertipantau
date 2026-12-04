@@ -155,7 +155,7 @@ Status per 2026-12-05: ✅ selesai, ⏭️ berikutnya. Catatan teknis dan keputu
 3. ✅ Business rules (bagian 5) + unit test **(kerjakan sebelum UI)**
 4. ✅ Auth.js + 3 akun demo + proxy (middleware) role + halaman login
 5. ✅ Daftar Klien + detail
-6. ⏭️ Dashboard + grafik **(berikutnya)**
-7. Monitoring + tindak lanjut
+6. ✅ Dashboard + grafik
+7. ⏭️ Monitoring + tindak lanjut **(berikutnya)**
 8. Polish: README (akun demo + catatan data fiktif), screenshot
 9. *(Opsional)* Import Excel sederhana

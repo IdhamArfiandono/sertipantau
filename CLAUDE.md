@@ -44,7 +44,7 @@ Perintah `db:*` membaca `.env.local` lewat `dotenv-cli`. Jangan memakai `npx pri
 
 ## Progress (update per 2026-12-05)
 
-Tahap 1–5 selesai (lihat SPEC.md bagian 10). **Berikutnya: Tahap 6 (Dashboard + grafik).**
+Tahap 1–6 selesai (lihat SPEC.md bagian 10). **Berikutnya: Tahap 7 (Monitoring + tindak lanjut).**
 
 - Live: https://sertipantau.vercel.app (auto-deploy dari push ke `main` di GitHub `IdhamArfiandono/sertipantau`)
 - Neon sudah dimigrasi dan di-seed (8 LS, 200 klien, 542 penilikan, 34 libur, 5 resolusi, 3 akun `admin`/`pengawas`/`lembaga` password `demo1234`; akun `lembaga` terikat ke "PT Sertifika Nusantara")
@@ -57,7 +57,9 @@ Tahap 1–5 selesai (lihat SPEC.md bagian 10). **Berikutnya: Tahap 6 (Dashboard 
 - `lib/auth/session.js` (server-only): `getCurrentUser`, `requireUser`, `requireRole(roles)` untuk halaman; `requireApiUser(roles)` untuk Route Handler (kembalikan `{ user }` atau `{ response }`)
 - `auth.config.js` (ringan, dipakai proxy; berisi callbacks `jwt`/`session`/`authorized`, `trustHost: true`), `auth.js` (Credentials + Prisma + bcrypt), `proxy.js` (Next 16: pengganti `middleware.js`)
 - `app/login/` (form + Server Action)
-- `app/(app)/` route group: `layout.js` (requireUser + nav atas, `NavLinks.jsx`, `LogoutButton.jsx`), `Badge.jsx` (tone hijau/kuning/oranye/merah/biru/abu), `dashboard/page.js` (sementara)
+- `app/(app)/` route group: `layout.js` (requireUser + sidebar kiri gelap, di mobile jadi bar atas; `NavLinks.jsx` dengan ikon SVG inline per key `dashboard`/`clients`/`monitoring`, `LogoutButton.jsx`), `Badge.jsx` (tone hijau/kuning/oranye/merah/biru/abu)
+- `app/(app)/dashboard/`: kartu status (link ke `/clients?status=`), grafik `IssuedChart.jsx` (Recharts, satu seri biru `#257de0`, bar maks 24px, tabel alternatif di `<details>`), pilihan tahun via link `?year=`, tabel per LS (angka link ke `/clients?status=&lembaga=`)
+- `lib/dashboard/stats.js` + test: `summarizeStatusCounts`, `buildLembagaTable`, `countIssuedPerMonth`, `yearRange`, `parseYear`
 - `app/(app)/clients/`: daftar (tab status + filter GET + pagination), `[id]` detail, `new`, `[id]/edit`, `actions.js` (create/update/delete, role dicek di tiap action), `ClientForm.jsx` (useActionState), `formOptions.js`
 - `lib/clients/` fungsi murni + test: `query.js` (`parseClientFilters`, `buildClientWhere` dengan scope role di-spread terakhir, `getPagination`, `toQueryString`, `parseClientId`, label status/jenis usaha), `validate.js` (`validateClientInput`), `compliance.js` (`buildClientCompliance`: tenggat + status + pelanggaran per klien, stage `sertifikat`/`penilikan_N`)
 - `lib/today.js` `todayKey()` (tanggal Asia/Jakarta, satu-satunya pemanggil `new Date()` untuk "hari ini"), `lib/format.js` (`formatDate`, `formatNumber`, `toInputDate`)
@@ -67,6 +69,7 @@ Tahap 1–5 selesai (lihat SPEC.md bagian 10). **Berikutnya: Tahap 6 (Dashboard 
 - Menu Monitoring di nav belum ditampilkan; tambahkan di Tahap 7 (khusus admin & pengawas)
 
 ### Keputusan
+- Tampilan admin: sidebar kiri (permintaan pemilik project)
 - Tidak ada label "demo", banner, atau panel akun demo di UI. Info akun demo hanya di README (Tahap 8)
 - `cacheComponents` dan `partialPrefetching` dimatikan di `next.config.mjs` (semua halaman bergantung sesi)
 - Tandai pelanggaran "sudah ditindaklanjuti" hanya admin

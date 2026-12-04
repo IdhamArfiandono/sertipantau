@@ -1,40 +1,166 @@
-// Dashboard sementara: menampilkan siapa yang login.
-// Isi dashboard (kartu, grafik, tabel) dikerjakan di Tahap 6.
+// Dashboard: kartu jumlah per status, grafik sertifikat terbit per bulan,
+// dan tabel per LS. Semua angka dihitung di database (count/groupBy) dan
+// dibatasi clientScopeWhere, jadi akun lembaga hanya melihat LS miliknya.
+import Link from "next/link";
 import { requireUser } from "@/lib/auth/session";
-import { ROLE_LABELS } from "@/lib/auth/permissions";
+import { clientScopeWhere } from "@/lib/auth/permissions";
+import { CLIENT_STATUSES, CLIENT_STATUS_LABELS, toQueryString } from "@/lib/clients/query";
+import { buildLembagaTable, countIssuedPerMonth, parseYear, summarizeStatusCounts, yearRange } from "@/lib/dashboard/stats";
+import { todayKey } from "@/lib/today";
 import prisma from "@/lib/prisma";
+import IssuedChart from "./IssuedChart";
 
 export const metadata = { title: "Dashboard | SertiPantau" };
 
+// Urutan kartu sesuai SPEC: Aktif / Beku / Cabut / Dalam Proses / Total.
+const CARDS = [
+  { status: "aktif", accent: "border-l-emerald-500" },
+  { status: "beku", accent: "border-l-amber-500" },
+  { status: "cabut", accent: "border-l-red-500" },
+  { status: "proses", accent: "border-l-sky-500" },
+];
+
+const toCountRows = (rows) => rows.map((r) => ({ ...r, count: r._count._all }));
+
 export default async function DashboardPage({ searchParams }) {
   const user = await requireUser();
-  const { ditolak } = await searchParams;
+  const params = await searchParams;
+  const scope = clientScopeWhere(user);
+  const isLembaga = user.role === "lembaga";
 
-  const lembaga = user.lembagaId
-    ? await prisma.lembaga.findUnique({ where: { id: user.lembagaId }, select: { name: true } })
-    : null;
+  const [statusRows, lembagaStatusRows, lembagaList, issuedRange] = await Promise.all([
+    prisma.client.groupBy({ by: ["status"], where: scope, _count: { _all: true } }),
+    prisma.client.groupBy({ by: ["lembagaId", "status"], where: scope, _count: { _all: true } }),
+    prisma.lembaga.findMany({
+      where: isLembaga ? { id: user.lembagaId } : {},
+      select: { id: true, name: true, code: true },
+      orderBy: { name: "asc" },
+    }),
+    prisma.client.aggregate({ where: { ...scope, issuedAt: { not: null } }, _min: { issuedAt: true }, _max: { issuedAt: true } }),
+  ]);
+
+  // Tahun grafik: dari ?year=, default tahun berjalan (atau tahun terakhir yang punya data).
+  const years = yearRange(issuedRange._min.issuedAt, issuedRange._max.issuedAt);
+  const currentYear = Number(todayKey().slice(0, 4));
+  const defaultYear = years.includes(currentYear) ? currentYear : (years.at(-1) ?? currentYear);
+  const year = parseYear(params.year, years, defaultYear);
+
+  // Filter tahun dilakukan di query; pengelompokan per bulan di lib/dashboard/stats.js.
+  const issued = await prisma.client.findMany({
+    where: {
+      ...scope,
+      issuedAt: { gte: new Date(Date.UTC(year, 0, 1)), lt: new Date(Date.UTC(year + 1, 0, 1)) },
+    },
+    select: { issuedAt: true },
+  });
+
+  const totals = summarizeStatusCounts(toCountRows(statusRows));
+  const lembagaTable = buildLembagaTable(lembagaList, toCountRows(lembagaStatusRows));
+  const monthly = countIssuedPerMonth(
+    issued.map((c) => c.issuedAt),
+    year,
+  );
+  const yearTotal = monthly.reduce((sum, m) => sum + m.count, 0);
 
   return (
     <main className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold text-stone-900">Dashboard</h1>
+      <div>
+        <h1 className="text-2xl font-semibold text-stone-900">Dashboard</h1>
+        {isLembaga && lembagaList[0] && <p className="mt-1 text-sm text-stone-600">{lembagaList[0].name}</p>}
+      </div>
 
-      {ditolak && (
+      {params.ditolak && (
         <p role="alert" className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">
           Anda tidak memiliki akses ke halaman tersebut.
         </p>
       )}
 
-      <section className="rounded-xl border border-stone-200 bg-white p-6">
-        <p className="text-stone-700">
-          Masuk sebagai <strong>{user.username}</strong> ({ROLE_LABELS[user.role]})
-          {lembaga && (
-            <>
-              {" "}
-              untuk <strong>{lembaga.name}</strong>
-            </>
+      <section className="grid grid-cols-2 gap-4 lg:grid-cols-5" aria-label="Jumlah klien per status">
+        {CARDS.map(({ status, accent }) => (
+          <Link
+            key={status}
+            href={`/clients${toQueryString({ status })}`}
+            className={`rounded-xl border border-l-4 border-stone-200 bg-white p-4 hover:shadow-sm ${accent}`}
+          >
+            <p className="text-sm text-stone-500">{CLIENT_STATUS_LABELS[status]}</p>
+            <p className="mt-1 text-3xl font-semibold tabular-nums text-stone-900">{totals[status]}</p>
+          </Link>
+        ))}
+        <div className="col-span-2 rounded-xl border border-l-4 border-stone-200 border-l-stone-900 bg-white p-4 lg:col-span-1">
+          <p className="text-sm text-stone-500">Total klien</p>
+          <p className="mt-1 text-3xl font-semibold tabular-nums text-stone-900">{totals.total}</p>
+        </div>
+      </section>
+
+      <section className="rounded-xl border border-stone-200 bg-white p-5">
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="font-semibold text-stone-900">Sertifikat terbit per bulan</h2>
+            <p className="text-sm text-stone-500">
+              {yearTotal} sertifikat terbit pada {year}
+            </p>
+          </div>
+          {years.length > 0 && (
+            <nav className="flex flex-wrap gap-1" aria-label="Pilih tahun">
+              {years.map((y) => (
+                <Link
+                  key={y}
+                  href={`/dashboard?year=${y}`}
+                  aria-current={y === year ? "page" : undefined}
+                  className={`rounded-md px-3 py-1 text-sm ${
+                    y === year ? "bg-stone-900 text-white" : "text-stone-600 hover:bg-stone-100"
+                  }`}
+                >
+                  {y}
+                </Link>
+              ))}
+            </nav>
           )}
-          .
-        </p>
+        </div>
+        <IssuedChart data={monthly} year={year} />
+      </section>
+
+      <section className="rounded-xl border border-stone-200 bg-white">
+        <div className="p-5 pb-3">
+          <h2 className="font-semibold text-stone-900">Klien per Lembaga Sertifikasi</h2>
+          <p className="text-sm text-stone-500">Klik angka untuk membuka daftar klien yang sesuai.</p>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap">
+            <thead className="border-y border-stone-200 bg-stone-50 text-stone-600">
+              <tr>
+                <th className="px-5 py-2 font-medium">Lembaga Sertifikasi</th>
+                {CLIENT_STATUSES.map((s) => (
+                  <th key={s} className="px-4 py-2 text-right font-medium">
+                    {CLIENT_STATUS_LABELS[s]}
+                  </th>
+                ))}
+                <th className="px-5 py-2 text-right font-medium">Total</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-stone-100">
+              {lembagaTable.map((row) => (
+                <tr key={row.id} className="hover:bg-stone-50">
+                  <td className="px-5 py-2">
+                    <span className="font-medium text-stone-900">{row.name}</span>{" "}
+                    <span className="text-stone-400">{row.code}</span>
+                  </td>
+                  {CLIENT_STATUSES.map((s) => (
+                    <td key={s} className="px-4 py-2 text-right tabular-nums">
+                      <Link
+                        href={`/clients${toQueryString({ status: s, lembagaId: row.id })}`}
+                        className="text-stone-700 hover:text-stone-900 hover:underline"
+                      >
+                        {row.counts[s]}
+                      </Link>
+                    </td>
+                  ))}
+                  <td className="px-5 py-2 text-right font-medium tabular-nums text-stone-900">{row.counts.total}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
     </main>
   );
