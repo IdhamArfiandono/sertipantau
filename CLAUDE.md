@@ -42,6 +42,11 @@ Perintah `db:*` membaca `.env.local` lewat `dotenv-cli`. Jangan memakai `npx pri
 - Bisa dicoba dengan ketiga akun demo (admin, pengawas, lembaga)
 - Tidak ada rahasia atau data nyata di repo
 
+## Kapan menjalankan verifikasi
+- `npm test`, `npm run lint`, dan `npm run build` dijalankan **sekali, saat pemilik project menyuruh push**, sebelum `git push`. Kalau gagal, perbaiki dulu dan jangan push.
+- **Jangan** menjalankan ulang setelah setiap perubahan kecil atau setiap commit lokal. Pemilik project sering menambah permintaan sebelum push, dan verifikasi berulang membuang waktu.
+- Pengecualian: saat menulis test baru dengan TDD, menjalankan test file yang sedang dikerjakan boleh (mis. `npx vitest run lib/rules/expiry.test.js`).
+
 ## Progress (update per 2026-12-05)
 
 Tahap 1–6 selesai (lihat SPEC.md bagian 10). **Berikutnya: Tahap 7 (Monitoring + tindak lanjut dengan alur pengajuan → persetujuan).** Tahap 8 baru: pemberitahuan sertifikat akan kedaluwarsa
