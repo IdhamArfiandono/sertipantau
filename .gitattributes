@@ -1,0 +1,4 @@
+# Simpan semua file teks dengan LF di repo (Vercel berjalan di Linux).
+* text=auto eol=lf
+*.ico binary
+*.png binary
