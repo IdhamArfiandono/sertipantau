@@ -1,9 +1,11 @@
 // Kerangka halaman setelah login: sidebar di kiri (di layar kecil menjadi bar atas)
 // dan isi halaman di kanan. Folder "(app)" adalah route group: tidak muncul di URL,
 // hanya mengelompokkan halaman yang memakai layout yang sama.
+import { Suspense } from "react";
 import { requireUser } from "@/lib/auth/session";
 import { ROLE_LABELS } from "@/lib/auth/permissions";
 import LogoutButton from "./LogoutButton";
+import NavigationProgress from "./NavigationProgress";
 import NavLinks from "./NavLinks";
 
 export default async function AppLayout({ children }) {
@@ -17,6 +19,10 @@ export default async function AppLayout({ children }) {
 
   return (
     <div className="flex flex-1 flex-col md:flex-row">
+      {/* Suspense: NavigationProgress membaca useSearchParams */}
+      <Suspense fallback={null}>
+        <NavigationProgress />
+      </Suspense>
       <aside className="flex shrink-0 flex-col gap-4 bg-stone-900 px-4 py-4 text-stone-300 md:sticky md:top-0 md:h-screen md:w-60 md:gap-6 md:py-6">
         <div className="px-2">
           <p className="text-lg font-semibold text-white">SertiPantau</p>

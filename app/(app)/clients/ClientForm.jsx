@@ -5,6 +5,7 @@
 // Validasi sesungguhnya tetap di server (lib/clients/validate.js).
 import Link from "next/link";
 import { useActionState } from "react";
+import Spinner from "../Spinner";
 import { BUSINESS_TYPES, BUSINESS_TYPE_LABELS, CLIENT_STATUSES, CLIENT_STATUS_LABELS } from "@/lib/clients/query";
 
 const inputClass =
@@ -172,8 +173,9 @@ export default function ClientForm({ action, initialValues, lembagaOptions, prov
         <button
           type="submit"
           disabled={pending}
-          className="rounded-md bg-stone-900 px-4 py-2 text-sm font-medium text-white hover:bg-stone-700 disabled:opacity-60"
+          className="inline-flex items-center gap-2 rounded-md bg-stone-900 px-4 py-2 text-sm font-medium text-white hover:bg-stone-700 disabled:cursor-wait disabled:opacity-70"
         >
+          {pending && <Spinner />}
           {pending ? "Menyimpan..." : "Simpan"}
         </button>
         <Link href={cancelHref} className="rounded-md px-4 py-2 text-sm text-stone-600 hover:bg-stone-100">

@@ -1,6 +1,8 @@
 // Daftar klien: tab status, search, filter, dan pagination.
 // Semua penyaringan dilakukan di query Prisma (where/skip/take), bukan di JavaScript.
-// Form filter memakai GET biasa, jadi filter tersimpan di URL dan bisa dibagikan.
+// Form filter memakai <Form> dari next/form: hasilnya tetap GET (filter tersimpan
+// di URL dan bisa dibagikan), tapi pindah halamannya tanpa reload penuh.
+import Form from "next/form";
 import Link from "next/link";
 import { requireUser } from "@/lib/auth/session";
 import { canEditClient, clientScopeWhere } from "@/lib/auth/permissions";
@@ -16,6 +18,7 @@ import {
 } from "@/lib/clients/query";
 import { formatDate } from "@/lib/format";
 import prisma from "@/lib/prisma";
+import PendingButton from "../PendingButton";
 
 export const metadata = { title: "Klien | SertiPantau" };
 
@@ -112,7 +115,7 @@ export default async function ClientsPage({ searchParams }) {
         })}
       </nav>
 
-      <form method="get" className="flex flex-wrap items-end gap-3 text-sm">
+      <Form action="/clients" className="flex flex-wrap items-end gap-3 text-sm">
         <input type="hidden" name="status" value={filters.status} />
         <label className="flex flex-col gap-1">
           <span className="text-stone-600">Cari nama</span>
@@ -171,19 +174,19 @@ export default async function ClientsPage({ searchParams }) {
             ))}
           </select>
         </label>
-        <button
-          type="submit"
+        <PendingButton
+          pendingText="Memuat..."
           className="rounded-md border border-stone-300 bg-white px-4 py-1.5 font-medium text-stone-800 hover:bg-stone-100"
         >
           Terapkan
-        </button>
+        </PendingButton>
         <Link
           href={`/clients${toQueryString({ status: filters.status })}`}
           className="px-2 py-1.5 text-stone-500 hover:text-stone-800"
         >
           Reset
         </Link>
-      </form>
+      </Form>
 
       <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white">
         <table className="w-full text-left text-sm [&_td:not(:first-child)]:whitespace-nowrap [&_th]:whitespace-nowrap">

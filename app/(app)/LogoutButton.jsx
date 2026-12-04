@@ -1,4 +1,5 @@
 import { signOut } from "@/auth";
+import PendingButton from "./PendingButton";
 
 export default function LogoutButton() {
   return (
@@ -8,12 +9,12 @@ export default function LogoutButton() {
         await signOut({ redirectTo: "/login" });
       }}
     >
-      <button
-        type="submit"
+      <PendingButton
+        pendingText="Keluar..."
         className="w-full rounded-md border border-stone-600 px-3 py-1.5 text-sm text-stone-200 hover:bg-stone-800"
       >
         Keluar
-      </button>
+      </PendingButton>
     </form>
   );
 }
