@@ -1,8 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  // cacheComponents & partialPrefetching sengaja tidak diaktifkan:
+  // semua halaman app ini bergantung pada user yang login (per request),
+  // jadi fitur prerender/cache tidak memberi manfaat dan menambah kerumitan.
   turbopack: {
     rules: {
       "*.css": {
