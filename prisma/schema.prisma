@@ -11,3 +11,108 @@ datasource db {
   url       = env("DATABASE_URL")
   directUrl = env("DIRECT_URL")
 }
+
+enum Role {
+  admin
+  pengawas
+  lembaga
+}
+
+enum BusinessType {
+  perusahaan
+  kelompok_tani
+}
+
+enum ClientStatus {
+  aktif
+  beku
+  cabut
+  proses
+}
+
+enum SurveillanceStatus {
+  terjadwal
+  selesai
+  terlambat
+}
+
+model Lembaga {
+  id           Int      @id @default(autoincrement())
+  name         String   @unique
+  code         String   @unique
+  accreditedAt DateTime @db.Date
+  isActive     Boolean  @default(true)
+  users        User[]
+  clients      Client[]
+}
+
+model User {
+  id           Int          @id @default(autoincrement())
+  username     String       @unique
+  passwordHash String
+  role         Role
+  lembagaId    Int?
+  lembaga      Lembaga?     @relation(fields: [lembagaId], references: [id])
+  resolutions  Resolution[]
+}
+
+model Client {
+  id                    Int            @id @default(autoincrement())
+  lembagaId             Int
+  lembaga               Lembaga        @relation(fields: [lembagaId], references: [id])
+  name                  String
+  address               String
+  contactPerson         String
+  businessType          BusinessType
+  scope                 String
+  province              String
+  farmAreaHa            Decimal        @db.Decimal(10, 2)
+  productivityTonHa     Decimal        @db.Decimal(6, 2)
+  contractDate          DateTime?      @db.Date
+  audit1Date            DateTime?      @db.Date
+  audit2Date            DateTime?      @db.Date
+  correctiveDoneDate    DateTime?      @db.Date
+  certificateNumber     String?        @unique
+  issuedAt              DateTime?      @db.Date
+  expiresAt             DateTime?      @db.Date
+  certificateReportedAt DateTime?      @db.Date
+  status                ClientStatus   @default(proses)
+  surveillances         Surveillance[]
+  resolutions           Resolution[]
+
+  @@index([lembagaId, status])
+  @@index([status])
+  @@index([name])
+}
+
+model Surveillance {
+  id          Int                @id @default(autoincrement())
+  clientId    Int
+  client      Client             @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  sequence    Int
+  targetDate  DateTime           @db.Date
+  conductedAt DateTime?          @db.Date
+  reportedAt  DateTime?          @db.Date
+  status      SurveillanceStatus @default(terjadwal)
+
+  @@unique([clientId, sequence])
+}
+
+model Resolution {
+  id         Int      @id @default(autoincrement())
+  clientId   Int
+  client     Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  stage      String
+  resolvedAt DateTime @db.Date
+  note       String
+  userId     Int
+  user       User     @relation(fields: [userId], references: [id])
+
+  @@unique([clientId, stage])
+}
+
+model Holiday {
+  id   Int      @id @default(autoincrement())
+  date DateTime @unique @db.Date
+  name String
+}
