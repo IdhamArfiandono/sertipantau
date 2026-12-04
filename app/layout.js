@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 
 export const metadata = {
   title: "SertiPantau",
-  description: "Monitoring kepatuhan Lembaga Sertifikasi (demo, data fiktif)",
+  description: "Monitoring kepatuhan Lembaga Sertifikasi untuk skema Sertifikasi Kopi Lestari",
 };
 
 export default function RootLayout({ children }) {

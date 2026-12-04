@@ -103,7 +103,7 @@ Pelanggaran yang ada di tabel `Resolution` ditampilkan sebagai "Sudah ditindakla
 
 ## 6. Halaman (4 inti + 1 opsional)
 
-1. **Login** (`/login`): username/password, panel "Akun Demo" dengan tombol isi otomatis per role, banner "Mode demo: data fiktif".
+1. **Login** (`/login`): username/password. Tanpa panel akun demo dan tanpa banner "demo" di UI; daftar akun demo dan catatan bahwa data fiktif ditulis di README.
 2. **Dashboard** (`/dashboard`)
    - Kartu: Aktif / Beku / Cabut / Dalam Proses / Total
    - Grafik batang per bulan (filter tahun): sertifikat terbit
@@ -151,9 +151,9 @@ Reset data: endpoint `POST /api/demo/reset` yang menjalankan ulang seed, hanya b
 1. Scaffold Next.js (JS) + Tailwind + Prisma + Vitest, tersambung ke Neon, deploy "hello" ke Vercel
 2. Prisma schema + migrasi + seed
 3. Business rules (bagian 5) + unit test **(kerjakan sebelum UI)**
-4. Auth.js + 3 akun demo + middleware role + halaman login
+4. Auth.js + 3 akun demo + proxy (middleware) role + halaman login
 5. Daftar Klien + detail
 6. Dashboard + grafik
 7. Monitoring + tindak lanjut
-8. Polish: banner demo, README, screenshot
+8. Polish: README (akun demo + catatan data fiktif), screenshot
 9. *(Opsional)* Import Excel sederhana
