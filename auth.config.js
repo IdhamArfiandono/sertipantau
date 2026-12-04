@@ -4,6 +4,10 @@ import { canAccessPath, isPublicPath } from "@/lib/auth/permissions";
 
 const authConfig = {
   session: { strategy: "jwt", maxAge: 8 * 60 * 60 }, // 8 jam
+  // Aplikasi selalu berjalan di belakang proxy Vercel (atau localhost),
+  // jadi header Host bisa dipercaya. Tanpa ini Auth.js bisa menolak dengan
+  // error "UntrustedHost".
+  trustHost: true,
   pages: { signIn: "/login" },
   providers: [],
   callbacks: {
