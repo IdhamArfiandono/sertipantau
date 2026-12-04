@@ -1,0 +1,13 @@
+// Skema database SertiPantau (Lite). Semua data fiktif.
+// Kolom tanggal memakai @db.Date (tanpa jam) karena business rules
+// membandingkan tanggal sebagai YYYY-MM-DD, bukan jam.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
