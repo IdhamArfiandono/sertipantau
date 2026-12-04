@@ -42,9 +42,9 @@ Perintah `db:*` membaca `.env.local` lewat `dotenv-cli`. Jangan memakai `npx pri
 - Bisa dicoba dengan ketiga akun demo (admin, pengawas, lembaga)
 - Tidak ada rahasia atau data nyata di repo
 
-## Progress (update per 2026-12-04)
+## Progress (update per 2026-12-05)
 
-Tahap 1–4 selesai (lihat SPEC.md bagian 10). **Berikutnya: Tahap 5 (Daftar Klien + detail).**
+Tahap 1–5 selesai (lihat SPEC.md bagian 10). **Berikutnya: Tahap 6 (Dashboard + grafik).**
 
 - Live: https://sertipantau.vercel.app (auto-deploy dari push ke `main` di GitHub `IdhamArfiandono/sertipantau`)
 - Neon sudah dimigrasi dan di-seed (8 LS, 200 klien, 542 penilikan, 34 libur, 5 resolusi, 3 akun `admin`/`pengawas`/`lembaga` password `demo1234`; akun `lembaga` terikat ke "PT Sertifika Nusantara")
@@ -56,8 +56,15 @@ Tahap 1–4 selesai (lihat SPEC.md bagian 10). **Berikutnya: Tahap 5 (Daftar Kli
 - `lib/auth/permissions.js` aturan akses murni + test: `canAccessPath`, `clientScopeWhere(user)` (lembaga → `{ lembagaId }`, fail closed), `canEditClient`, `canDeleteClient`, `canResolveViolation` (hanya admin), `safeRedirectPath`
 - `lib/auth/session.js` (server-only): `getCurrentUser`, `requireUser`, `requireRole(roles)` untuk halaman; `requireApiUser(roles)` untuk Route Handler (kembalikan `{ user }` atau `{ response }`)
 - `auth.config.js` (ringan, dipakai proxy; berisi callbacks `jwt`/`session`/`authorized`, `trustHost: true`), `auth.js` (Credentials + Prisma + bcrypt), `proxy.js` (Next 16: pengganti `middleware.js`)
-- `app/login/` (form + Server Action), `app/dashboard/page.js` (sementara: nama user + tombol Keluar), `app/LogoutButton.jsx`
+- `app/login/` (form + Server Action)
+- `app/(app)/` route group: `layout.js` (requireUser + nav atas, `NavLinks.jsx`, `LogoutButton.jsx`), `Badge.jsx` (tone hijau/kuning/oranye/merah/biru/abu), `dashboard/page.js` (sementara)
+- `app/(app)/clients/`: daftar (tab status + filter GET + pagination), `[id]` detail, `new`, `[id]/edit`, `actions.js` (create/update/delete, role dicek di tiap action), `ClientForm.jsx` (useActionState), `formOptions.js`
+- `lib/clients/` fungsi murni + test: `query.js` (`parseClientFilters`, `buildClientWhere` dengan scope role di-spread terakhir, `getPagination`, `toQueryString`, `parseClientId`, label status/jenis usaha), `validate.js` (`validateClientInput`), `compliance.js` (`buildClientCompliance`: tenggat + status + pelanggaran per klien, stage `sertifikat`/`penilikan_N`)
+- `lib/today.js` `todayKey()` (tanggal Asia/Jakarta, satu-satunya pemanggil `new Date()` untuk "hari ini"), `lib/format.js` (`formatDate`, `formatNumber`, `toInputDate`)
+- Param URL daftar klien: `status`, `q`, `lembaga`, `province`, `type`, `page` (dipakai link dari dashboard Tahap 6)
 - Stage `Resolution`: `"sertifikat"` dan `"penilikan_N"`
+- Status/target penilikan di detail dihitung dari rule (bukan kolom `Surveillance.status`/`targetDate`). Edit klien menyinkronkan baris Surveillance (upsert per sequence, hapus sequence berlebih)
+- Menu Monitoring di nav belum ditampilkan; tambahkan di Tahap 7 (khusus admin & pengawas)
 
 ### Keputusan
 - Tidak ada label "demo", banner, atau panel akun demo di UI. Info akun demo hanya di README (Tahap 8)
@@ -68,7 +75,10 @@ Tahap 1–4 selesai (lihat SPEC.md bagian 10). **Berikutnya: Tahap 5 (Daftar Kli
 
 ### Catatan teknis
 - Next.js 16.5: baca `node_modules/next/dist/docs/` sebelum memakai API (lihat AGENTS.md). `searchParams` di page adalah Promise
-- Kalau `npm test` tiba-tiba gagal semua dengan `Cannot read properties of undefined (reading 'config')`, jalankan ulang. Penyebabnya belum diketahui, bukan bug kode
+- Test di `lib/` harus memakai import relatif (`../auth/permissions.js`): `vitest.config.mjs` tidak punya alias `@/`
+- File `"use server"` hanya boleh export fungsi async
+- Kalau `npm test` tiba-tiba gagal semua dengan `Cannot read properties of undefined (reading 'config')`, jalankan ulang. Sering muncul pada run pertama setelah `npm run build`. Penyebabnya belum diketahui, bukan bug kode
+- Matikan `next dev` sebelum `npm run build`: proses dev mengunci DLL Prisma (`EPERM ... query_engine-windows.dll.node`)
 - Kalau laptop/sesi mati: cek file berisi null byte dan `node_modules/.bin`; perbaiki dengan `rm -rf node_modules && npm ci`
 - Saat membuat endpoint reset: seed harus memakai `TRUNCATE ... RESTART IDENTITY CASCADE` agar id user/lembaga tetap sama (JWT menyimpan id; id baru membuat sesi lama rusak)
 - `npm audit`: 4 high dari Prisma CLI (dev only), perbaikannya butuh Prisma 7, sengaja dibiarkan
