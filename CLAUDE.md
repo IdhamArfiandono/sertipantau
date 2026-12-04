@@ -44,7 +44,7 @@ Perintah `db:*` membaca `.env.local` lewat `dotenv-cli`. Jangan memakai `npx pri
 
 ## Progress (update per 2026-12-05)
 
-Tahap 1–6 selesai (lihat SPEC.md bagian 10). **Berikutnya: Tahap 7 (Monitoring + tindak lanjut).**
+Tahap 1–6 selesai (lihat SPEC.md bagian 10). **Berikutnya: Tahap 7 (Monitoring + tindak lanjut dengan alur pengajuan → persetujuan).** Tahap 8 baru: pemberitahuan sertifikat akan kedaluwarsa
 
 - Live: https://sertipantau.vercel.app (auto-deploy dari push ke `main` di GitHub `IdhamArfiandono/sertipantau`)
 - Neon sudah dimigrasi dan di-seed (8 LS, 200 klien, 542 penilikan, 34 libur, 5 resolusi, 3 akun `admin`/`pengawas`/`lembaga` password `demo1234`; akun `lembaga` terikat ke "PT Sertifika Nusantara")
@@ -70,9 +70,9 @@ Tahap 1–6 selesai (lihat SPEC.md bagian 10). **Berikutnya: Tahap 7 (Monitoring
 
 ### Keputusan
 - Tampilan admin: sidebar kiri (permintaan pemilik project)
-- Tidak ada label "demo", banner, atau panel akun demo di UI. Info akun demo hanya di README (Tahap 8)
+- Tidak ada label "demo", banner, atau panel akun demo di UI. Info akun demo hanya di README (Tahap 9)
 - `cacheComponents` dan `partialPrefetching` dimatikan di `next.config.mjs` (semua halaman bergantung sesi)
-- Tandai pelanggaran "sudah ditindaklanjuti" hanya admin
+- Tindak lanjut pelanggaran: pengawas mengajukan, admin menyetujui/menolak (maker-checker, SPEC 6.4). Admin juga boleh langsung menandai
 - next-auth dikunci ke `5.0.0-beta.32`
 - Commit: author `Idham Arfiandono <m.idhamarf@gmail.com>`, **tanpa** baris `Co-Authored-By` Claude
 

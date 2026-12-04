@@ -29,8 +29,8 @@ Catatan teknis Vercel: backend jalan sebagai serverless function (tidak ada work
 
 | Role | Akses |
 |---|---|
-| `admin` | Semua halaman. Boleh tambah/edit/hapus klien dan menandai pelanggaran sudah ditindaklanjuti |
-| `pengawas` | Lihat semua data, edit klien, halaman Monitoring |
+| `admin` | Semua halaman. Boleh tambah/edit/hapus klien, **menyetujui atau menolak** pengajuan tindak lanjut, dan langsung menandai pelanggaran sudah ditindaklanjuti |
+| `pengawas` | Lihat semua data, tambah/edit klien, halaman Monitoring, **mengajukan** tindak lanjut pelanggaran ke admin |
 | `lembaga` | Read-only, **hanya data LS miliknya** (filter by `lembagaId`) |
 
 Cek role di dua tempat: **middleware** (proteksi halaman) dan **di setiap Route Handler / Server Action** (proteksi data). Role `lembaga` harus selalu di-scope di query, jangan hanya disembunyikan di UI.
@@ -50,7 +50,9 @@ Client             id, lembagaId, name, address, contactPerson,
                    status (aktif|beku|cabut|proses)
 Surveillance       id, clientId, sequence (1..4), targetDate, conductedAt?, reportedAt?,
                    status (terjadwal|selesai|terlambat)      @@unique([clientId, sequence])
-Resolution         id, clientId, stage (string), resolvedAt, note, userId
+Resolution         id, clientId, stage (string), status (diajukan|disetujui|ditolak),
+                   resolvedAt, note, userId (pengaju),
+                   reviewedById?, reviewedAt?, reviewNote?
                    @@unique([clientId, stage])
 Holiday            id, date (unique), name
 ```
@@ -99,9 +101,22 @@ Urutan pengecekan:
 - ≤ 8 hari → Teguran 2
 - \> 8 hari → Pembekuan
 
-Pelanggaran yang ada di tabel `Resolution` ditampilkan sebagai "Sudah ditindaklanjuti" dan tidak dihitung sebagai aktif.
+Status tindak lanjut sebuah pelanggaran dibaca dari tabel `Resolution`:
 
-## 6. Halaman (4 inti + 1 opsional)
+| Status `Resolution` | Tampil sebagai | Dihitung pelanggaran aktif? |
+|---|---|---|
+| tidak ada baris | (badge pelanggaran) | Ya |
+| `diajukan` | "Menunggu persetujuan" | Ya |
+| `disetujui` | "Sudah ditindaklanjuti" | Tidak |
+| `ditolak` | badge pelanggaran + catatan penolakan | Ya |
+
+### 5.7 `getExpiryStatus(expiresAt, today, thresholdDays = 90)` *(Tahap 8)*
+- Hanya untuk klien berstatus `aktif` yang punya `expiresAt`; selain itu `null`
+- `today > expiresAt` → **Kedaluwarsa**
+- `expiresAt - today ≤ thresholdDays` → **Segera Kedaluwarsa** (kembalikan juga sisa harinya)
+- Selain itu: `null`
+
+## 6. Halaman (4 inti + pemberitahuan + 1 opsional)
 
 1. **Login** (`/login`): username/password. Tanpa panel akun demo dan tanpa banner "demo" di UI; daftar akun demo dan catatan bahwa data fiktif ditulis di README.
 2. **Dashboard** (`/dashboard`)
@@ -117,8 +132,21 @@ Pelanggaran yang ada di tabel `Resolution` ditampilkan sebagai "Sudah ditindakla
 4. **Monitoring** (`/monitoring`, admin & pengawas)
    - Daftar pelanggaran dari rule 5.2 dan 5.5, badge status, rekomendasi tindakan (5.6)
    - Filter: jenis pelanggaran, jenis usaha, LS
-   - Tombol "Tandai sudah ditindaklanjuti" (tanggal + catatan), **hanya admin**. Pengawas mengajukan tindak lanjut ke admin di luar aplikasi.
-5. *(Opsional, jika sempat)* **Import Excel sederhana**: upload file kecil (maks ±500 baris), diproses langsung dalam satu request, lalu tampilkan ringkasan berhasil/gagal per baris. Sediakan template.
+   - **Alur tindak lanjut (maker-checker):**
+     1. Pengawas menekan "Ajukan tindak lanjut" (tanggal + catatan) → status `diajukan`
+     2. Admin menyetujui (→ `disetujui`) atau menolak dengan catatan alasan (→ `ditolak`)
+     3. Pengajuan yang ditolak boleh diajukan ulang: baris yang sama kembali ke `diajukan`, catatan penolakan lama dikosongkan
+     4. Admin boleh langsung menandai "Sudah ditindaklanjuti" tanpa pengajuan (langsung `disetujui`)
+   - Filter tambahan: status tindak lanjut (belum, menunggu persetujuan, ditolak, sudah)
+   - Admin melihat jumlah pengajuan yang menunggu persetujuan di menu Monitoring (sidebar)
+   - Role dicek di Server Action: mengajukan = admin & pengawas; menyetujui/menolak = hanya admin
+5. **Pemberitahuan sertifikat akan kedaluwarsa** *(Tahap 8)*
+   - Dihitung saat halaman dibuka dengan rule 5.7. **Tanpa email dan tanpa scheduler** (batas Vercel)
+   - Dashboard: daftar "Segera Kedaluwarsa" (≤ 90 hari) dan "Kedaluwarsa" (sudah lewat tapi status masih aktif), urut dari yang paling dekat
+   - Sidebar: badge jumlahnya di menu Dashboard
+   - Daftar klien dan detail klien: badge "Segera Kedaluwarsa (n hari)" / "Kedaluwarsa"
+   - Role `lembaga` hanya melihat klien LS-nya
+6. *(Opsional, jika sempat)* **Import Excel sederhana**: upload file kecil (maks ±500 baris), diproses langsung dalam satu request, lalu tampilkan ringkasan berhasil/gagal per baris. Sediakan template.
 
 **Ditunda:** audit log, manajemen user, modul Laporan, import berat via queue, Docker, CI.
 
@@ -129,6 +157,8 @@ Pelanggaran yang ada di tabel `Resolution` ditampilkan sebagai "Sudah ditindakla
 - ±200 klien tersebar di semua status. Tanggalnya **sengaja diatur** agar setiap kategori muncul: Tepat Waktu, Teguran 1, Teguran 2, Beku, Cabut, Belum Lapor, serta tiap jenis pelanggaran penilikan
 - Libur nasional tahun berjalan dan tahun lalu
 - Akun: `admin` / `pengawas` / `lembaga` dengan password `demo1234` (yang `lembaga` terikat ke satu LS)
+- Tindak lanjut: beberapa `disetujui`, beberapa `diajukan` (supaya admin langsung punya pengajuan untuk diproses), dan satu `ditolak`
+- Beberapa klien aktif dengan `expiresAt` dalam 90 hari ke depan dan satu yang sudah lewat, supaya pemberitahuan kedaluwarsa muncul
 
 Reset data: endpoint `POST /api/demo/reset` yang menjalankan ulang seed, hanya bisa dipanggil `admin`.
 
@@ -156,6 +186,7 @@ Status per 2026-12-05: ✅ selesai, ⏭️ berikutnya. Catatan teknis dan keputu
 4. ✅ Auth.js + 3 akun demo + proxy (middleware) role + halaman login
 5. ✅ Daftar Klien + detail
 6. ✅ Dashboard + grafik
-7. ⏭️ Monitoring + tindak lanjut **(berikutnya)**
-8. Polish: README (akun demo + catatan data fiktif), screenshot
-9. *(Opsional)* Import Excel sederhana
+7. ⏭️ Monitoring + tindak lanjut dengan alur pengajuan (pengawas) → persetujuan (admin) **(berikutnya)**. Butuh migrasi kolom baru di `Resolution` dan update seed
+8. Pemberitahuan sertifikat akan kedaluwarsa (rule 5.7 + test, dashboard, badge)
+9. Polish: README (akun demo, tabel hak akses per role, catatan data fiktif), screenshot
+10. *(Opsional)* Import Excel sederhana
