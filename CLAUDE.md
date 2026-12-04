@@ -28,11 +28,14 @@ Next.js (App Router) dengan **JavaScript biasa, bukan TypeScript**. Tailwind CSS
 npm run dev                 # development
 npm test                    # Vitest
 npm run lint
-npx prisma migrate dev      # migrasi (lokal)
-npx prisma db seed          # isi data demo
-npx prisma studio           # lihat isi database
+npm run db:migrate          # buat migrasi baru dari perubahan schema
+npm run db:deploy           # terapkan migrasi ke database (Neon)
+npm run db:seed             # isi ulang data demo
+npm run db:studio           # lihat isi database
 npm run build               # harus lulus sebelum deploy
 ```
+
+Perintah `db:*` membaca `.env.local` lewat `dotenv-cli`. Jangan memakai `npx prisma ...` langsung: Prisma hanya membaca `.env`, sehingga muncul error `Environment variable not found: DATABASE_URL`.
 
 ## Definition of done per tahap
 - `npm test` dan `npm run build` lulus

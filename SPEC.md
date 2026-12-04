@@ -143,7 +143,7 @@ Reset data: endpoint `POST /api/demo/reset` yang menjalankan ulang seed, hanya b
 1. Push repo ke GitHub
 2. Buat database Neon (Vercel → Storage / Marketplace), salin `DATABASE_URL`
 3. Import repo di Vercel, isi environment variable: `DATABASE_URL`, `AUTH_SECRET`, `AUTH_URL` (jika diperlukan)
-4. Jalankan migrasi dan seed sekali dari lokal: `npx prisma migrate deploy && npx prisma db seed` (dengan `DATABASE_URL` mengarah ke Neon)
+4. Jalankan migrasi dan seed sekali dari lokal: `npm run db:deploy && npm run db:seed` (dengan `DATABASE_URL` dan `DIRECT_URL` di `.env.local` mengarah ke Neon)
 5. Deploy, lalu cek ketiga akun demo
 
 ## 10. Tahapan Pengerjaan
