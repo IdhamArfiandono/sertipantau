@@ -26,6 +26,7 @@ Data demo bersifat bersama: perubahan yang dibuat satu pengunjung terlihat oleh 
 | Daftar & detail klien | ✅ semua LS | ✅ semua LS | ✅ LS sendiri, read-only |
 | Tambah / edit klien | ✅ | ✅ | ❌ |
 | Hapus klien | ✅ | ❌ | ❌ |
+| Impor klien dari Excel | ✅ | ✅ | ❌ |
 | Terapkan rekomendasi Bekukan / Cabut | ✅ | ✅ | ❌ (hanya melihat) |
 | Halaman Monitoring pelanggaran | ✅ | ✅ | ❌ |
 | Kirim Teguran 1 / Teguran 2 / Bekukan karena pelanggaran | ✅ | ✅ | ❌ |
@@ -93,6 +94,15 @@ Test mencakup kasus tepi seperti tenggat yang jatuh di akhir pekan atau libur be
 
 Teguran berbeda dengan tindak lanjut: teguran adalah **sanksi** yang dikirim pengawas atau admin tanpa persetujuan, dan pelanggarannya tetap terbuka. Tindak lanjut adalah **penutupan kasus** dan selalu lewat persetujuan admin.
 
+### Impor klien dari Excel
+
+Admin dan pengawas bisa menambah banyak klien sekaligus dari file `.xlsx` (maks 1 MB, 500 baris). Template diunduh dari halaman impor; daftar kode LS di dalamnya dibuat dari database.
+
+1. **Pratinjau:** file dibaca dan setiap baris divalidasi dengan aturan yang sama dengan form Tambah Klien, ditambah pengecekan kode LS dan nomor sertifikat kembar (di dalam file maupun di database). Belum ada yang disimpan.
+2. **Konfirmasi:** baris valid dikirim balik dan **divalidasi ulang di server**, karena data dari browser tidak boleh dipercaya. Jika ada yang tidak lolos lagi, tidak ada yang disimpan. Semua baris disimpan dalam satu transaksi, lengkap dengan jadwal penilikannya.
+
+Logikanya ada di [`lib/clients/import.js`](lib/clients/import.js) sebagai fungsi murni dengan test-nya. Daftar kolom ditulis satu kali dan dipakai oleh pembaca file maupun pembuat template, jadi keduanya tidak bisa berbeda.
+
 ## Catatan arsitektur
 
 - **Semua dihitung saat halaman dibuka.** Tenggat, status keterlambatan, pelanggaran, kedaluwarsa, dan rekomendasi tidak disimpan di database. Vercel berjalan serverless tanpa scheduler atau worker, jadi tidak ada cron job yang mengubah status di belakang layar. Pemberitahuan juga tanpa email atau push.
@@ -111,6 +121,7 @@ Teguran berbeda dengan tindak lanjut: teguran adalah **sanksi** yang dikirim pen
 | ORM | Prisma |
 | Auth | Auth.js (NextAuth v5), Credentials provider, sesi JWT |
 | Grafik | Recharts |
+| Excel | read-excel-file, write-excel-file |
 | Test | Vitest |
 | Hosting | Vercel |
 
@@ -147,4 +158,4 @@ npm run db:studio   # melihat isi database
 
 ## Belum dibuat
 
-Sengaja ditunda agar tetap sederhana dan sesuai batas Vercel: import Excel, endpoint reset data demo, audit log, manajemen user, modul laporan, dan CI.
+Sengaja ditunda agar tetap sederhana dan sesuai batas Vercel: endpoint reset data demo, impor berukuran besar lewat antrean, audit log, manajemen user, modul laporan, dan CI.

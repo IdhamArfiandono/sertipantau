@@ -49,7 +49,7 @@ Perintah `db:*` membaca `.env.local` lewat `dotenv-cli`. Jangan memakai `npx pri
 
 ## Progress (update per 2026-12-05)
 
-Tahap 1–9 (termasuk 8b dan 8c) selesai (lihat SPEC.md bagian 10). **Berikutnya: Tahap 10 opsional (import Excel sederhana).**
+Tahap 1–10 (termasuk 8b dan 8c) selesai (lihat SPEC.md bagian 10). Semua tahap di SPEC sudah selesai.
 
 - Live: https://sertipantau.vercel.app (auto-deploy dari push ke `main` di GitHub `IdhamArfiandono/sertipantau`)
 - Neon sudah dimigrasi dan di-seed (8 LS, 200 klien, ±560 penilikan, 34 libur, 10 resolusi (5 disetujui, 4 diajukan pengawas, 1 ditolak), 7 teguran (LS akun lembaga: 2 belum dibaca), 7 klien segera kedaluwarsa (satu per LS, termasuk LS akun lembaga) + 2 kedaluwarsa (satu di LS akun lembaga) (satu > 30 hari: rekomendasi Bekukan), 30 klien beku dengan `frozenAt` (dua > 60 hari: rekomendasi Cabut), 3 akun `admin`/`pengawas`/`lembaga` password `demo1234`; akun `lembaga` terikat ke "PT Sertifika Nusantara")
@@ -84,6 +84,7 @@ Tahap 1–9 (termasuk 8b dan 8c) selesai (lihat SPEC.md bagian 10). **Berikutnya
 - `/notifications` (route khusus lembaga di `ROUTE_RULES`): `page.js`, `actions.js` (`markWarningRead`, `markAllWarningsRead`), `MarkReadButton.jsx`. `WarningList.jsx` dipakai juga di dashboard lembaga (kotak teguran belum dibaca) dan detail klien (riwayat teguran). Sidebar: menu Pemberitahuan + badge belum dibaca (layout `Promise.all`)
 - Tabel per LS di dashboard: nama LS dan Total link ke `/clients?lembaga=<id>`
 - Tahap 9: `README.md` (akun demo, tabel hak akses, business rules, cara menjalankan lokal), screenshot di `docs/screenshots/` (diambil dari situs live, viewport 1440 lebar; ambil ulang kalau tampilan berubah)
+- Tahap 10: `lib/clients/import.js` + test (`IMPORT_COLUMNS` satu sumber kolom untuk parser dan template, `normalizeCell` (Date → `toDateKey`, angka → `toPrecision(15)` buang noise float), `readImportSheet` (header tak peka urutan/huruf, lewati baris kosong, nomor baris Excel, maks 500), `validateImportRows` (pakai `validateClientInput`, kode LS → lembagaId, sertifikat kembar di file/DB, label atau kunci untuk jenis usaha/status), `sanitizeImportPayload`). `app/(app)/clients/import/`: `page.js`, `ImportForm.jsx` (pratinjau → `ConfirmStep`), `actions.js` (`previewImport` tanpa simpan; `confirmImport` validasi ulang, satu baris gagal = tidak ada yang disimpan, `$transaction` interaktif timeout 30 dtk, `createManyAndReturn` + jadwal penilikan dipasangkan via nomor sertifikat), `template/route.js` (write-excel-file, sheet Klien hanya header + sheet Petunjuk). `/clients/import` masuk regex staf di `ROUTE_RULES`. `next.config.mjs`: `experimental.serverActions.bodySizeLimit: "2mb"` (file maks 1 MB)
 - `app/(app)/FollowUpStatus.jsx`: tampilan status tindak lanjut, dipakai detail klien dan Monitoring
 - Sidebar: menu Monitoring hanya admin & pengawas; admin melihat badge jumlah `diajukan` (`prisma.resolution.count` di layout)
 

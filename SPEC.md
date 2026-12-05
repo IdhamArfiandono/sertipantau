@@ -231,4 +231,4 @@ Status per 2026-12-05: ✅ selesai, ⏭️ berikutnya. Catatan teknis dan keputu
    - 8b. ✅ Rekomendasi Bekukan/Cabut (rule 5.8 + test, kolom `frozenAt`, tombol terapkan, aturan perpindahan status)
    - 8c. ✅ Teguran bertingkat + pemberitahuan lembaga (rule 5.9 + test, tabel `Warning`, halaman `/notifications`)
 9. ✅ Polish: README (akun demo, tabel hak akses per role, catatan data fiktif), screenshot di `docs/screenshots/`
-10. ⏭️ *(Opsional)* Import Excel sederhana
+10. ✅ *(Opsional)* Import Excel sederhana (pratinjau → konfirmasi, template dari `/clients/import/template`)
