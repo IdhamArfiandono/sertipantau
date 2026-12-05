@@ -26,7 +26,8 @@ Data demo bersifat bersama: perubahan yang dibuat satu pengunjung terlihat oleh 
 | Daftar & detail klien | ✅ semua LS | ✅ semua LS | ✅ LS sendiri, read-only |
 | Tambah / edit klien | ✅ | ✅ | ❌ |
 | Hapus klien | ✅ | ❌ | ❌ |
-| Impor klien dari Excel | ✅ | ✅ | ❌ |
+| Export klien ke Excel | ✅ semua LS | ✅ semua LS | ✅ LS sendiri |
+| Impor klien dari Excel (tambah / perbarui) | ✅ | ✅ | ❌ |
 | Terapkan rekomendasi Bekukan / Cabut | ✅ | ✅ | ❌ (hanya melihat) |
 | Halaman Monitoring pelanggaran | ✅ | ✅ | ❌ |
 | Kirim Teguran 1 / Teguran 2 / Bekukan karena pelanggaran | ✅ | ✅ | ❌ |
@@ -94,14 +95,23 @@ Test mencakup kasus tepi seperti tenggat yang jatuh di akhir pekan atau libur be
 
 Teguran berbeda dengan tindak lanjut: teguran adalah **sanksi** yang dikirim pengawas atau admin tanpa persetujuan, dan pelanggarannya tetap terbuka. Tindak lanjut adalah **penutupan kasus** dan selalu lewat persetujuan admin.
 
-### Impor klien dari Excel
+### Export dan impor Excel
 
-Admin dan pengawas bisa menambah banyak klien sekaligus dari file `.xlsx` (maks 1 MB, 500 baris). Template diunduh dari halaman impor; daftar kode LS di dalamnya dibuat dari database.
+**Export** (semua role): tombol "Export Excel" di daftar klien mengunduh klien sesuai tab dan filter yang sedang aktif. Akun lembaga hanya mendapat klien LS-nya. Formatnya sama dengan template impor, ditambah kolom ID, jadi file ini bisa diedit lalu diimpor balik.
 
-1. **Pratinjau:** file dibaca dan setiap baris divalidasi dengan aturan yang sama dengan form Tambah Klien, ditambah pengecekan kode LS dan nomor sertifikat kembar (di dalam file maupun di database). Belum ada yang disimpan.
-2. **Konfirmasi:** baris valid dikirim balik dan **divalidasi ulang di server**, karena data dari browser tidak boleh dipercaya. Jika ada yang tidak lolos lagi, tidak ada yang disimpan. Semua baris disimpan dalam satu transaksi, lengkap dengan jadwal penilikannya.
+**Impor** (admin dan pengawas, file `.xlsx` maks 1 MB dan 500 baris) punya dua mode:
 
-Logikanya ada di [`lib/clients/import.js`](lib/clients/import.js) sebagai fungsi murni dengan test-nya. Daftar kolom ditulis satu kali dan dipakai oleh pembaca file maupun pembuat template, jadi keduanya tidak bisa berbeda.
+| Mode | Baris dengan ID | Baris tanpa ID |
+|---|---|---|
+| Tambah | Ditolak (mencegah klien dobel) | Klien baru |
+| Perbarui (file hasil export) | Memperbarui klien itu | Klien baru |
+
+Impor **tidak pernah menghapus klien**. Klien yang tidak ada di file dibiarkan; klien yang sudah tidak ada diubah statusnya menjadi Cabut supaya riwayat pengawasannya tetap tersimpan.
+
+1. **Pratinjau:** file dibaca dan setiap baris divalidasi dengan aturan yang sama dengan form klien. Ditambah pengecekan: kode LS dikenal dan aktif, ID ada, nomor sertifikat dan nama klien dalam satu LS tidak kembar (di file maupun di database), serta aturan perpindahan status. Setiap baris ditandai Baru, Diperbarui (beserta kolom yang berubah), Tidak berubah, atau Gagal. Belum ada yang disimpan.
+2. **Konfirmasi:** baris yang akan disimpan dikirim balik dan **divalidasi ulang di server**, karena data dari browser tidak boleh dipercaya. Jika ada yang tidak lolos lagi, tidak ada yang disimpan. Semua perubahan disimpan dalam satu transaksi, lengkap dengan jadwal penilikan.
+
+Logikanya ada di [`lib/clients/import.js`](lib/clients/import.js) (validasi), [`lib/clients/workbook.js`](lib/clients/workbook.js) (isi file export dan template), dan [`lib/clients/importWriter.js`](lib/clients/importWriter.js) (penulisan), masing-masing dengan test. Daftar kolom ditulis satu kali dan dipakai oleh export, template, dan pembaca impor. Ada test round-trip: export lalu impor tanpa perubahan menghasilkan "tidak berubah".
 
 ## Catatan arsitektur
 

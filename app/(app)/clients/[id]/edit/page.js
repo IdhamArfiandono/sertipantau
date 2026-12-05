@@ -3,7 +3,7 @@ import { requireRole } from "@/lib/auth/session";
 import prisma from "@/lib/prisma";
 import { updateClient } from "../../actions";
 import ClientForm from "../../ClientForm";
-import { clientToFormValues, loadClientFormOptions } from "../../formOptions";
+import { clientToFormValues, loadClientFormOptions, selectableLembagas } from "../../formOptions";
 import { parseClientId } from "@/lib/clients/query";
 
 export const metadata = { title: "Edit Klien | SertiPantau" };
@@ -24,6 +24,7 @@ export default async function EditClientPage({ params }) {
         initialValues={clientToFormValues(client)}
         cancelHref={`/clients/${id}`}
         {...options}
+        lembagaOptions={selectableLembagas(options.lembagaOptions, client.lembagaId)}
       />
     </main>
   );

@@ -4,6 +4,10 @@ import ImportForm from "./ImportForm";
 
 export const metadata = { title: "Impor Klien | SertiPantau" };
 
+// Server Action di halaman ini memakai batas waktu ini. Impor maks 500 baris,
+// dan mode Perbarui menulis per klien, jadi beri ruang lebih dari bawaan.
+export const maxDuration = 60;
+
 export default async function ImportClientsPage() {
   await requireRole(["admin", "pengawas"]);
 
@@ -15,8 +19,9 @@ export default async function ImportClientsPage() {
         </Link>
         <h1 className="mt-1 text-2xl font-semibold text-stone-900">Impor Klien dari Excel</h1>
         <p className="mt-1 text-sm text-stone-600">
-          Isi sheet pertama template, satu klien per baris. Baris yang valid bisa disimpan walaupun ada baris lain yang gagal.
-          Jadwal penilikan dibuat otomatis dari tanggal terbit.
+          Pakai template kosong untuk klien baru, atau file hasil <span className="font-medium">Export</span> di daftar klien
+          untuk memperbarui klien yang sudah ada. Impor tidak pernah menghapus klien; klien yang sudah tidak ada diubah
+          statusnya menjadi Cabut.
         </p>
       </div>
 
@@ -25,7 +30,7 @@ export default async function ImportClientsPage() {
         download
         className="w-fit rounded-md border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-800 hover:bg-stone-50"
       >
-        Unduh template (.xlsx)
+        Unduh template kosong (.xlsx)
       </a>
 
       <ImportForm />

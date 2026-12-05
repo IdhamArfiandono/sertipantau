@@ -9,7 +9,7 @@ import { Prisma } from "@prisma/client";
 import { getCurrentUser } from "@/lib/auth/session";
 import { canDeleteClient, canEditClient, clientScopeWhere } from "@/lib/auth/permissions";
 import { checkStatusTransition, nextFrozenAt, startsNewCertificationCycle } from "@/lib/clients/status";
-import { validateClientInput } from "@/lib/clients/validate";
+import { inactiveLembagaError, validateClientInput } from "@/lib/clients/validate";
 import { recommendStatusChange } from "@/lib/rules/status";
 import { buildSurveillanceSchedule } from "@/lib/rules/surveillance";
 import { todayKey } from "@/lib/today";
@@ -54,10 +54,10 @@ async function checkInput(formData) {
   const { data, errors } = validateClientInput(values);
   if (!data) return { failed: { errors, values } };
 
-  const lembaga = await prisma.lembaga.findUnique({ where: { id: data.lembagaId }, select: { id: true } });
+  const lembaga = await prisma.lembaga.findUnique({ where: { id: data.lembagaId }, select: { id: true, isActive: true } });
   if (!lembaga) return { failed: { errors: { lembagaId: "Lembaga Sertifikasi tidak ditemukan" }, values } };
 
-  return { data, values };
+  return { data, values, lembaga };
 }
 
 /** Jadwal penilikan (rule 5.3) dalam bentuk baris database. */
@@ -83,8 +83,10 @@ export async function createClient(_prevState, formData) {
   const user = await getCurrentUser();
   if (!user || !canEditClient(user.role)) return DENIED;
 
-  const { data, values, failed } = await checkInput(formData);
+  const { data, values, lembaga, failed } = await checkInput(formData);
   if (failed) return failed;
+  const inactive = inactiveLembagaError({ lembaga, currentLembagaId: null });
+  if (inactive) return { errors: { lembagaId: inactive }, values };
 
   const frozenAt = toDbDate(nextFrozenAt({ from: null, to: data.status, frozenAt: null, today: todayKey() }));
 
@@ -110,12 +112,14 @@ export async function updateClient(clientId, _prevState, formData) {
   if (!user || !canEditClient(user.role)) return DENIED;
   if (!Number.isInteger(clientId)) return { error: "Klien tidak ditemukan." };
 
-  const { data, values, failed } = await checkInput(formData);
+  const { data, values, lembaga, failed } = await checkInput(formData);
   if (failed) return failed;
 
   // Aturan perpindahan status (lib/clients/status.js) butuh status lama.
-  const current = await prisma.client.findUnique({ where: { id: clientId }, select: { status: true, frozenAt: true } });
+  const current = await prisma.client.findUnique({ where: { id: clientId }, select: { status: true, frozenAt: true, lembagaId: true } });
   if (!current) return { error: "Klien tidak ditemukan. Mungkin sudah dihapus.", values };
+  const inactive = inactiveLembagaError({ lembaga, currentLembagaId: current.lembagaId });
+  if (inactive) return { errors: { lembagaId: inactive }, values };
 
   const today = todayKey();
   const transitionError = checkStatusTransition({ from: current.status, to: data.status, expiresAt: data.expiresAt, today });

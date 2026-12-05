@@ -5,7 +5,7 @@ import prisma from "@/lib/prisma";
 
 export async function loadClientFormOptions() {
   const [lembagaOptions, provinceRows, scopeRows] = await Promise.all([
-    prisma.lembaga.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    prisma.lembaga.findMany({ select: { id: true, name: true, isActive: true }, orderBy: { name: "asc" } }),
     prisma.client.findMany({ distinct: ["province"], select: { province: true }, orderBy: { province: "asc" } }),
     prisma.client.findMany({ distinct: ["scope"], select: { scope: true }, orderBy: { scope: "asc" } }),
   ]);
@@ -14,6 +14,17 @@ export async function loadClientFormOptions() {
     provinceOptions: provinceRows.map((r) => r.province),
     scopeOptions: scopeRows.map((r) => r.scope),
   };
+}
+
+/**
+ * LS yang boleh dipilih di form: LS aktif, ditambah LS klien saat ini (edit klien
+ * di LS yang sudah nonaktif tetap bisa disimpan tanpa memindahkannya).
+ * Aturan yang sama ditegakkan di server (inactiveLembagaError).
+ */
+export function selectableLembagas(lembagaOptions, currentLembagaId = null) {
+  return lembagaOptions
+    .filter((l) => l.isActive || l.id === currentLembagaId)
+    .map((l) => ({ id: l.id, name: l.isActive ? l.name : `${l.name} (tidak aktif)` }));
 }
 
 export const EMPTY_CLIENT_VALUES = { status: "proses" };

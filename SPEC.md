@@ -185,6 +185,10 @@ Teguran dikirim pengawas atau admin **tanpa persetujuan admin**. Teguran adalah 
    - Detail klien (semua role): "Riwayat teguran"
    - Query selalu dibatasi `lembagaId` akun; tandai dibaca memakai `updateMany` dengan `lembagaId` di WHERE
 7. *(Opsional, jika sempat)* **Import Excel sederhana**: upload file kecil (maks ±500 baris), diproses langsung dalam satu request, lalu tampilkan ringkasan berhasil/gagal per baris. Sediakan template.
+   - *(Tahap 10b)* **Export Excel** di daftar klien (semua role, mengikuti tab dan filter; lembaga hanya LS-nya), format sama dengan template + kolom ID
+   - Impor dua mode: **Tambah** (ID harus kosong) dan **Perbarui** (baris ber-ID memperbarui klien itu, tanpa ID = klien baru). Tidak ada mode yang menghapus klien; klien yang sudah tidak ada diubah ke Cabut oleh pengawas/admin (keputusan pemilik project)
+   - Klien baru ditolak jika nomor sertifikat sudah dipakai atau nama yang sama sudah ada di LS yang sama
+   - LS nonaktif (`isActive = false`) tidak menerima klien baru atau klien pindahan, di form maupun impor; klien yang sudah di LS itu tetap boleh diperbarui
 
 **Ditunda:** audit log, manajemen user, modul Laporan, import berat via queue, Docker, CI.
 
@@ -232,3 +236,4 @@ Status per 2026-12-05: ✅ selesai, ⏭️ berikutnya. Catatan teknis dan keputu
    - 8c. ✅ Teguran bertingkat + pemberitahuan lembaga (rule 5.9 + test, tabel `Warning`, halaman `/notifications`)
 9. ✅ Polish: README (akun demo, tabel hak akses per role, catatan data fiktif), screenshot di `docs/screenshots/`
 10. ✅ *(Opsional)* Import Excel sederhana (pratinjau → konfirmasi, template dari `/clients/import/template`)
+    - 10b. ✅ Export Excel (semua role, ikut filter) + impor mode Tambah/Perbarui (kolom ID), cek duplikat nama+LS, aturan LS nonaktif
