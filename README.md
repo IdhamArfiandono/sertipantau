@@ -1,36 +1,150 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# SertiPantau
 
-## Getting Started
+Aplikasi web untuk memantau kepatuhan **Lembaga Sertifikasi (LS)** pada skema **Sertifikasi Kopi Lestari (SKL)**. Setiap LS menyertifikasi produsen kopi (perusahaan atau kelompok tani) dan wajib melaporkan setiap tahapan ke otoritas sebelum tenggat. SertiPantau menghitung tenggat pelaporan, mendeteksi keterlambatan dan pelanggaran jadwal penilikan, lalu menjalankan sanksi bertingkat.
 
-First, run the development server:
+**Demo:** https://sertipantau.vercel.app
+
+> **Catatan: semua data fiktif.** Skema "Sertifikasi Kopi Lestari", nama lembaga sertifikasi, nama klien, alamat, dan orang di dalam aplikasi adalah karangan (dibuat dengan seed + Faker). Tidak mewakili instansi, lembaga, atau orang nyata mana pun. Project ini adalah project portfolio.
+
+## Akun demo
+
+Semua akun memakai password **`demo1234`**.
+
+| Username | Role | Catatan |
+|---|---|---|
+| `admin` | Admin | Akses penuh, menyetujui atau menolak tindak lanjut |
+| `pengawas` | Pengawas | Mengelola klien, mengirim teguran, mengajukan tindak lanjut |
+| `lembaga` | Lembaga Sertifikasi | Hanya melihat data **PT Sertifika Nusantara** |
+
+Data demo bersifat bersama: perubahan yang dibuat satu pengunjung terlihat oleh pengunjung lain.
+
+## Hak akses per role
+
+| Fitur | Admin | Pengawas | Lembaga |
+|---|:-:|:-:|:-:|
+| Dashboard (kartu status, grafik, tabel per LS, pemberitahuan kedaluwarsa) | ✅ semua LS | ✅ semua LS | ✅ LS sendiri |
+| Daftar & detail klien | ✅ semua LS | ✅ semua LS | ✅ LS sendiri, read-only |
+| Tambah / edit klien | ✅ | ✅ | ❌ |
+| Hapus klien | ✅ | ❌ | ❌ |
+| Terapkan rekomendasi Bekukan / Cabut | ✅ | ✅ | ❌ (hanya melihat) |
+| Halaman Monitoring pelanggaran | ✅ | ✅ | ❌ |
+| Kirim Teguran 1 / Teguran 2 / Bekukan karena pelanggaran | ✅ | ✅ | ❌ |
+| Ajukan tindak lanjut pelanggaran | ✅ (langsung disetujui) | ✅ (menunggu admin) | ❌ |
+| Setujui / tolak pengajuan tindak lanjut | ✅ | ❌ | ❌ |
+| Halaman Pemberitahuan teguran | ❌ | ❌ | ✅ |
+
+Otorisasi dicek di dua lapis:
+
+1. **`proxy.js`** (middleware Next.js 16) menolak halaman yang tidak boleh dibuka role tersebut.
+2. **Setiap Server Action** mengecek role lagi sebelum menyentuh data. Query untuk role `lembaga` selalu memakai filter `lembagaId` akunnya, jadi data LS lain tidak bisa diambil walaupun URL atau form dimanipulasi.
+
+Aturan aksesnya ditulis sebagai fungsi murni di [`lib/auth/permissions.js`](lib/auth/permissions.js) dan dites di [`lib/auth/permissions.test.js`](lib/auth/permissions.test.js). Test itu antara lain memastikan filter query akun `lembaga` selalu terkunci ke LS-nya dan akun lembaga tanpa LS ditolak.
+
+## Screenshot
+
+**Dashboard admin:** kartu status, sertifikat yang segera kedaluwarsa, dan rekomendasi perubahan status.
+
+![Dashboard admin](docs/screenshots/dashboard-admin.png)
+
+**Monitoring pelanggaran:** kolom Sanksi (tangga teguran) dan alur tindak lanjut maker-checker.
+
+![Monitoring](docs/screenshots/monitoring.png)
+
+**Daftar klien:** tab status, filter, dan badge kedaluwarsa.
+
+![Daftar klien](docs/screenshots/clients.png)
+
+**Detail klien:** tenggat lapor, jadwal penilikan beserta pelanggarannya, dan riwayat teguran.
+
+![Detail klien](docs/screenshots/client-detail.png)
+
+**Dashboard akun lembaga:** hanya data LS-nya sendiri, dengan teguran yang belum dibaca di paling atas.
+
+![Dashboard lembaga](docs/screenshots/dashboard-lembaga.png)
+
+**Pemberitahuan teguran (akun lembaga)**
+
+![Pemberitahuan](docs/screenshots/notifications.png)
+
+## Business rules
+
+Inti aplikasi ada di [`lib/rules/`](lib/rules/) sebagai **fungsi murni**: tanpa database dan tanpa `new Date()`. Tanggal "hari ini" dan daftar hari libur selalu dioper sebagai parameter, sehingga setiap aturan bisa dites dengan tanggal apa pun. Setiap file punya test Vitest di sebelahnya.
+
+| # | Aturan | File |
+|---|---|---|
+| 5.1 | **Tenggat pelaporan** = tanggal 1 bulan berikutnya setelah kejadian. Jika jatuh di Sabtu, Minggu, atau hari libur, digeser ke hari kerja berikutnya | [`reporting.js`](lib/rules/reporting.js) |
+| 5.2 | **Klasifikasi laporan** berdasarkan selisih hari dari tenggat: ≤ 0 Tepat Waktu, 1–5 Teguran 1, 6–8 Teguran 2, 9–180 Beku, > 180 Cabut. Belum lapor = Belum Lapor | [`reporting.js`](lib/rules/reporting.js) |
+| 5.3 | **Jadwal penilikan** dari tanggal terbit sertifikat: perusahaan bulan ke-12, 24, 36, 48; kelompok tani bulan ke-18 dan 39 | [`surveillance.js`](lib/rules/surveillance.js) |
+| 5.4 | **Status penilikan**: selesai, terlambat, atau terjadwal | [`surveillance.js`](lib/rules/surveillance.js) |
+| 5.5 | **Pelanggaran penilikan**, dicek berurutan: Tidak Melaksanakan, Terlambat Penilikan, Telat Lapor Penilikan | [`surveillance.js`](lib/rules/surveillance.js) |
+| 5.6 | **Rekomendasi sanksi** dari lamanya keterlambatan (≤ 5 hari Teguran 1, ≤ 8 hari Teguran 2, lebih dari itu Pembekuan). Sejak rule 5.9 tidak lagi ditampilkan di Monitoring | [`sanction.js`](lib/rules/sanction.js) |
+| 5.7 | **Sertifikat kedaluwarsa**: klien aktif yang berakhir ≤ 90 hari lagi = Segera Kedaluwarsa; sudah lewat = Kedaluwarsa | [`expiry.js`](lib/rules/expiry.js) |
+| 5.8 | **Rekomendasi status**: aktif dan kedaluwarsa > 30 hari → Bekukan; beku > 60 hari → Cabut. Status tidak berubah sendiri; petugas menerapkannya lewat tombol | [`status.js`](lib/rules/status.js) |
+| 5.9 | **Tangga sanksi** per pelanggaran: Teguran 1 → Teguran 2 → Bekukan. Tindak lanjut yang disetujui admin menutup kasus | [`sanction-ladder.js`](lib/rules/sanction-ladder.js) |
+
+Test mencakup kasus tepi seperti tenggat yang jatuh di akhir pekan atau libur beruntun, batas tepat 5/6/8/9/180/181 hari, akhir bulan, tahun kabisat, dan pergantian tahun di bulan Desember.
+
+### Alur tindak lanjut (maker-checker)
+
+1. Pengawas mengajukan tindak lanjut sebuah pelanggaran (tanggal + catatan). Statusnya menjadi `diajukan`.
+2. Admin menyetujui (`disetujui`, kasus ditutup) atau menolak dengan alasan (`ditolak`).
+3. Pengajuan yang ditolak boleh diajukan ulang.
+4. Admin boleh langsung menandai pelanggaran sudah ditindaklanjuti.
+
+Teguran berbeda dengan tindak lanjut: teguran adalah **sanksi** yang dikirim pengawas atau admin tanpa persetujuan, dan pelanggarannya tetap terbuka. Tindak lanjut adalah **penutupan kasus** dan selalu lewat persetujuan admin.
+
+## Catatan arsitektur
+
+- **Semua dihitung saat halaman dibuka.** Tenggat, status keterlambatan, pelanggaran, kedaluwarsa, dan rekomendasi tidak disimpan di database. Vercel berjalan serverless tanpa scheduler atau worker, jadi tidak ada cron job yang mengubah status di belakang layar. Pemberitahuan juga tanpa email atau push.
+- **Tanggal sebagai string `YYYY-MM-DD`.** Business rules membandingkan tanggal, bukan jam, sehingga aman dari masalah zona waktu. "Hari ini" dibaca satu kali di [`lib/today.js`](lib/today.js) dengan zona waktu Asia/Jakarta, karena server Vercel berjalan dalam UTC.
+- **Filter dan pagination di query Prisma**, bukan di JavaScript setelah semua data diambil. Pengecualiannya halaman Monitoring: pelanggaran dihitung, tidak disimpan, sehingga filter jenis pelanggaran dan status tindak lanjut dilakukan setelah perhitungan.
+- **Aman dari aksi ganda.** Perubahan status memakai `updateMany` dengan kondisi status lama di `WHERE`, jadi dua petugas yang menekan tombol bersamaan tidak saling menimpa.
+- **Password di-hash** dengan bcryptjs. Rahasia hanya lewat environment variable.
+
+## Stack
+
+| Komponen | Pilihan |
+|---|---|
+| Framework | Next.js 16 (App Router), JavaScript |
+| Styling | Tailwind CSS 4 |
+| Database | PostgreSQL di Neon |
+| ORM | Prisma |
+| Auth | Auth.js (NextAuth v5), Credentials provider, sesi JWT |
+| Grafik | Recharts |
+| Test | Vitest |
+| Hosting | Vercel |
+
+## Menjalankan di lokal
+
+Butuh Node.js dan database PostgreSQL (misalnya Neon paket gratis).
+
+1. Install dependency:
+   ```bash
+   npm ci
+   ```
+2. Salin `.env.example` menjadi `.env.local`, lalu isi `DATABASE_URL`, `DIRECT_URL`, dan `AUTH_SECRET` (buat dengan `npx auth secret`).
+3. Terapkan migrasi dan isi data demo:
+   ```bash
+   npm run db:deploy
+   npm run db:seed
+   ```
+4. Jalankan:
+   ```bash
+   npm run dev
+   ```
+   Buka http://localhost:3000 dan masuk dengan salah satu akun demo.
+
+Perintah lain:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm test            # unit test (Vitest)
+npm run lint
+npm run build
+npm run db:studio   # melihat isi database
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+> Pakai skrip `npm run db:*`, jangan `npx prisma ...` langsung. Skrip tersebut membaca `.env.local` lewat `dotenv-cli`, sedangkan Prisma sendiri hanya membaca `.env` dan akan gagal dengan error `Environment variable not found: DATABASE_URL`.
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+## Belum dibuat
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Sengaja ditunda agar tetap sederhana dan sesuai batas Vercel: import Excel, endpoint reset data demo, audit log, manajemen user, modul laporan, dan CI.

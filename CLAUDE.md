@@ -49,7 +49,7 @@ Perintah `db:*` membaca `.env.local` lewat `dotenv-cli`. Jangan memakai `npx pri
 
 ## Progress (update per 2026-12-05)
 
-Tahap 1–8, 8b, dan 8c selesai (lihat SPEC.md bagian 10). **Berikutnya: Tahap 9 (polish: README, screenshot).**
+Tahap 1–9 (termasuk 8b dan 8c) selesai (lihat SPEC.md bagian 10). **Berikutnya: Tahap 10 opsional (import Excel sederhana).**
 
 - Live: https://sertipantau.vercel.app (auto-deploy dari push ke `main` di GitHub `IdhamArfiandono/sertipantau`)
 - Neon sudah dimigrasi dan di-seed (8 LS, 200 klien, ±560 penilikan, 34 libur, 10 resolusi (5 disetujui, 4 diajukan pengawas, 1 ditolak), 7 teguran (LS akun lembaga: 2 belum dibaca), 7 klien segera kedaluwarsa (satu per LS, termasuk LS akun lembaga) + 2 kedaluwarsa (satu di LS akun lembaga) (satu > 30 hari: rekomendasi Bekukan), 30 klien beku dengan `frozenAt` (dua > 60 hari: rekomendasi Cabut), 3 akun `admin`/`pengawas`/`lembaga` password `demo1234`; akun `lembaga` terikat ke "PT Sertifika Nusantara")
@@ -83,6 +83,7 @@ Tahap 1–8, 8b, dan 8c selesai (lihat SPEC.md bagian 10). **Berikutnya: Tahap 9
 - Monitoring: kolom "Rekomendasi" (rule 5.6) diganti "Sanksi" (`SanctionActions.jsx`: `SendWarningForm`, `FreezeButton`); action `sendWarning(clientId, stage, level)` (level harus = nextStep hasil hitung ulang, P2002 = sudah dikirim) dan `freezeForViolation(clientId, stage)` (updateMany status aktif, frozenAt hari ini)
 - `/notifications` (route khusus lembaga di `ROUTE_RULES`): `page.js`, `actions.js` (`markWarningRead`, `markAllWarningsRead`), `MarkReadButton.jsx`. `WarningList.jsx` dipakai juga di dashboard lembaga (kotak teguran belum dibaca) dan detail klien (riwayat teguran). Sidebar: menu Pemberitahuan + badge belum dibaca (layout `Promise.all`)
 - Tabel per LS di dashboard: nama LS dan Total link ke `/clients?lembaga=<id>`
+- Tahap 9: `README.md` (akun demo, tabel hak akses, business rules, cara menjalankan lokal), screenshot di `docs/screenshots/` (diambil dari situs live, viewport 1440 lebar; ambil ulang kalau tampilan berubah)
 - `app/(app)/FollowUpStatus.jsx`: tampilan status tindak lanjut, dipakai detail klien dan Monitoring
 - Sidebar: menu Monitoring hanya admin & pengawas; admin melihat badge jumlah `diajukan` (`prisma.resolution.count` di layout)
 
