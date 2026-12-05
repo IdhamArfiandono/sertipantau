@@ -3,12 +3,16 @@
 // Server Action tambah/edit/hapus klien.
 // Server Action bisa dipanggil langsung lewat POST tanpa membuka halamannya,
 // jadi role dicek ulang di SETIAP action (lapis kedua setelah proxy).
+import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { Prisma } from "@prisma/client";
 import { getCurrentUser } from "@/lib/auth/session";
-import { canDeleteClient, canEditClient } from "@/lib/auth/permissions";
+import { canDeleteClient, canEditClient, clientScopeWhere } from "@/lib/auth/permissions";
+import { checkStatusTransition, nextFrozenAt, shouldResetResolutions } from "@/lib/clients/status";
 import { validateClientInput } from "@/lib/clients/validate";
+import { recommendStatusChange } from "@/lib/rules/status";
 import { buildSurveillanceSchedule } from "@/lib/rules/surveillance";
+import { todayKey } from "@/lib/today";
 import prisma from "@/lib/prisma";
 
 // File "use server" hanya boleh meng-export fungsi async, jadi ini tidak di-export.
@@ -64,6 +68,11 @@ function scheduleRows(data) {
   }));
 }
 
+/** "YYYY-MM-DD" -> Date UTC tengah malam; Date dan null dibiarkan. */
+function toDbDate(value) {
+  return typeof value === "string" ? new Date(`${value}T00:00:00.000Z`) : value;
+}
+
 function isPrismaError(error, code) {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === code;
 }
@@ -77,10 +86,12 @@ export async function createClient(_prevState, formData) {
   const { data, values, failed } = await checkInput(formData);
   if (failed) return failed;
 
+  const frozenAt = toDbDate(nextFrozenAt({ from: null, to: data.status, frozenAt: null, today: todayKey() }));
+
   let clientId;
   try {
     const client = await prisma.client.create({
-      data: { ...data, surveillances: { create: scheduleRows(data) } },
+      data: { ...data, frozenAt, surveillances: { create: scheduleRows(data) } },
       select: { id: true },
     });
     clientId = client.id;
@@ -102,12 +113,26 @@ export async function updateClient(clientId, _prevState, formData) {
   const { data, values, failed } = await checkInput(formData);
   if (failed) return failed;
 
+  // Aturan perpindahan status (lib/clients/status.js) butuh status lama.
+  const current = await prisma.client.findUnique({ where: { id: clientId }, select: { status: true, frozenAt: true } });
+  if (!current) return { error: "Klien tidak ditemukan. Mungkin sudah dihapus.", values };
+
+  const today = todayKey();
+  const transitionError = checkStatusTransition({ from: current.status, to: data.status, expiresAt: data.expiresAt, today });
+  if (transitionError) return { errors: { status: transitionError }, values };
+  const frozenAt = toDbDate(nextFrozenAt({ from: current.status, to: data.status, frozenAt: current.frozenAt, today }));
+
   // Jadwal penilikan disesuaikan jika tanggal terbit atau jenis usaha berubah.
   // upsert per urutan menjaga tanggal pelaksanaan/lapor yang sudah tercatat.
   const schedule = scheduleRows(data);
   try {
     await prisma.$transaction([
-      prisma.client.update({ where: { id: clientId }, data }),
+      // Status lama ikut di WHERE: jika status diubah orang lain sejak dibaca,
+      // update gagal (P2025) dan aturan transisi tidak terlewati.
+      prisma.client.update({ where: { id: clientId, status: current.status }, data: { ...data, frozenAt } }),
+      ...(shouldResetResolutions(current.status, data.status)
+        ? [prisma.resolution.deleteMany({ where: { clientId } })]
+        : []),
       prisma.surveillance.deleteMany({ where: { clientId, sequence: { gt: schedule.length } } }),
       ...schedule.map((row) =>
         prisma.surveillance.upsert({
@@ -119,7 +144,9 @@ export async function updateClient(clientId, _prevState, formData) {
     ]);
   } catch (error) {
     if (isPrismaError(error, "P2002")) return { errors: DUPLICATE_CERTIFICATE, values };
-    if (isPrismaError(error, "P2025")) return { error: "Klien tidak ditemukan. Mungkin sudah dihapus.", values };
+    if (isPrismaError(error, "P2025")) {
+      return { error: "Klien tidak ditemukan atau baru saja diubah pengguna lain. Muat ulang halaman.", values };
+    }
     throw error;
   }
 
@@ -141,4 +168,38 @@ export async function deleteClient(clientId) {
   }
 
   redirect("/clients?dihapus=1");
+}
+
+/**
+ * Terapkan rekomendasi rule 5.8 (Bekukan / Cabut) dengan satu tombol.
+ * Dipakai lewat applyStatusRecommendation.bind(null, clientId, targetStatus).
+ * Status tujuan tidak diambil dari form: rekomendasi dihitung ulang dari database,
+ * dan harus sama dengan tujuan yang ditampilkan saat tombol ditekan.
+ */
+export async function applyStatusRecommendation(clientId, target) {
+  const user = await getCurrentUser();
+  if (!user || !canEditClient(user.role)) return DENIED;
+  if (!Number.isInteger(clientId)) return { error: "Klien tidak ditemukan." };
+
+  const client = await prisma.client.findFirst({
+    where: { id: clientId, ...clientScopeWhere(user) },
+    select: { status: true, expiresAt: true, frozenAt: true },
+  });
+  if (!client) return { error: "Klien tidak ditemukan." };
+
+  const today = todayKey();
+  const recommendation = recommendStatusChange(client, today);
+  if (!recommendation || recommendation.to !== target) {
+    return { error: "Rekomendasi sudah tidak berlaku. Muat ulang halaman." };
+  }
+
+  const frozenAt = toDbDate(nextFrozenAt({ from: client.status, to: target, frozenAt: client.frozenAt, today }));
+  const { count } = await prisma.client.updateMany({
+    where: { id: clientId, status: client.status },
+    data: { status: target, frozenAt },
+  });
+  if (count === 0) return { error: "Status klien baru saja diubah pengguna lain. Muat ulang halaman." };
+
+  refresh();
+  return { ok: true };
 }

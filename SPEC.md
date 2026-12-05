@@ -47,7 +47,7 @@ Client             id, lembagaId, name, address, contactPerson,
                    farmAreaHa, productivityTonHa,
                    contractDate, audit1Date, audit2Date, correctiveDoneDate,
                    certificateNumber (unique), issuedAt, expiresAt, certificateReportedAt,
-                   status (aktif|beku|cabut|proses)
+                   status (aktif|beku|cabut|proses), frozenAt? (tanggal mulai beku)
 Surveillance       id, clientId, sequence (1..4), targetDate, conductedAt?, reportedAt?,
                    status (terjadwal|selesai|terlambat)      @@unique([clientId, sequence])
 Resolution         id, clientId, stage (string), status (diajukan|disetujui|ditolak),
@@ -116,6 +116,24 @@ Status tindak lanjut sebuah pelanggaran dibaca dari tabel `Resolution`:
 - `expiresAt - today ≤ thresholdDays` → **Segera Kedaluwarsa** (kembalikan juga sisa harinya)
 - Selain itu: `null`
 
+### 5.8 `recommendStatusChange(client, today)` *(Tahap 8b)*
+Rekomendasi perubahan status, dihitung saat halaman dibuka. Status **tidak** berubah sendiri; petugas menerapkannya lewat tombol.
+- `aktif` dan `today - expiresAt` **lebih dari 30 hari** → rekomendasi **Bekukan** (→ `beku`)
+- `beku` dan `today - frozenAt` **lebih dari 60 hari** → rekomendasi **Cabut** (→ `cabut`)
+- `beku` tanpa `frozenAt` (tanggal mulai beku tidak diketahui) → tidak ada rekomendasi
+- Satu langkah per rekomendasi: klien aktif yang kedaluwarsa lama tetap direkomendasikan Bekukan dulu; hitungan 60 hari dimulai dari tanggal benar-benar dibekukan
+- Selain itu: `null`
+
+Aturan perpindahan status (berlaku di form edit dan tombol rekomendasi):
+
+| Dari | Ke | Aturan |
+|---|---|---|
+| `cabut` | `aktif` / `beku` | Ditolak. Sertifikasi ulang lewat `proses` (data sertifikat dikosongkan) |
+| `cabut` | `proses` | Boleh. Tindak lanjut pelanggaran sertifikat lama dihapus |
+| `beku` | `aktif` | Boleh jika `expiresAt` belum lewat (sertifikat diperbarui) |
+| apa pun | `beku` | `frozenAt` = hari ini (tetap jika sebelumnya sudah beku) |
+| `beku` | selain `beku` | `frozenAt` dikosongkan |
+
 ## 6. Halaman (4 inti + pemberitahuan + 1 opsional)
 
 1. **Login** (`/login`): username/password. Tanpa panel akun demo dan tanpa banner "demo" di UI; daftar akun demo dan catatan bahwa data fiktif ditulis di README.
@@ -146,6 +164,7 @@ Status tindak lanjut sebuah pelanggaran dibaca dari tabel `Resolution`:
    - Sidebar: badge jumlahnya di menu Dashboard
    - Daftar klien dan detail klien: badge "Segera Kedaluwarsa (n hari)" / "Kedaluwarsa"
    - Role `lembaga` hanya melihat klien LS-nya
+   - *(Tahap 8b)* Rekomendasi perubahan status (rule 5.8): daftar di dashboard dan banner di detail klien. Tombol "Bekukan sekarang" / "Cabut sekarang" (dengan konfirmasi) untuk `admin` dan `pengawas`; `lembaga` hanya melihat
 6. *(Opsional, jika sempat)* **Import Excel sederhana**: upload file kecil (maks ±500 baris), diproses langsung dalam satu request, lalu tampilkan ringkasan berhasil/gagal per baris. Sediakan template.
 
 **Ditunda:** audit log, manajemen user, modul Laporan, import berat via queue, Docker, CI.
@@ -159,6 +178,7 @@ Status tindak lanjut sebuah pelanggaran dibaca dari tabel `Resolution`:
 - Akun: `admin` / `pengawas` / `lembaga` dengan password `demo1234` (yang `lembaga` terikat ke satu LS)
 - Tindak lanjut: beberapa `disetujui`, beberapa `diajukan` (supaya admin langsung punya pengajuan untuk diproses), dan satu `ditolak`
 - Beberapa klien aktif dengan `expiresAt` dalam 90 hari ke depan dan satu yang sudah lewat, supaya pemberitahuan kedaluwarsa muncul
+- Klien beku punya `frozenAt` (sebagian besar < 60 hari, dua > 60 hari) dan satu klien aktif kedaluwarsa > 30 hari, supaya rekomendasi Bekukan dan Cabut muncul
 
 Reset data: endpoint `POST /api/demo/reset` yang menjalankan ulang seed, hanya bisa dipanggil `admin`.
 
@@ -188,5 +208,6 @@ Status per 2026-12-05: ✅ selesai, ⏭️ berikutnya. Catatan teknis dan keputu
 6. ✅ Dashboard + grafik
 7. ✅ Monitoring + tindak lanjut dengan alur pengajuan (pengawas) → persetujuan (admin)
 8. ✅ Pemberitahuan sertifikat akan kedaluwarsa (rule 5.7 + test, dashboard, badge)
+   - 8b. ✅ Rekomendasi Bekukan/Cabut (rule 5.8 + test, kolom `frozenAt`, tombol terapkan, aturan perpindahan status)
 9. ⏭️ Polish: README (akun demo, tabel hak akses per role, catatan data fiktif), screenshot **(berikutnya)**
 10. *(Opsional)* Import Excel sederhana

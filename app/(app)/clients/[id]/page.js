@@ -9,13 +9,15 @@ import { buildClientCompliance } from "@/lib/clients/compliance";
 import { BUSINESS_TYPE_LABELS, CLIENT_STATUS_LABELS, parseClientId } from "@/lib/clients/query";
 import { getClientExpiry } from "@/lib/rules/expiry";
 import { REPORT_STATUS } from "@/lib/rules/reporting";
+import { recommendStatusChange } from "@/lib/rules/status";
 import { formatDate, formatNumber } from "@/lib/format";
 import { todayKey } from "@/lib/today";
 import prisma from "@/lib/prisma";
 import Badge from "../../Badge";
 import ExpiryBadge from "../../ExpiryBadge";
 import FollowUpStatus from "../../FollowUpStatus";
-import { deleteClient } from "../actions";
+import StatusRecommendation from "../../StatusRecommendation";
+import { applyStatusRecommendation, deleteClient } from "../actions";
 import DeleteClientButton from "./DeleteClientButton";
 
 export const metadata = { title: "Detail Klien | SertiPantau" };
@@ -78,6 +80,7 @@ export default async function ClientDetailPage({ params, searchParams }) {
   });
 
   const expiry = getClientExpiry(client, today);
+  const recommendation = recommendStatusChange(client, today);
   const { disimpan } = await searchParams;
 
   return (
@@ -111,6 +114,16 @@ export default async function ClientDetailPage({ params, searchParams }) {
           )}
         </div>
       </div>
+
+      {recommendation && (
+        <StatusRecommendation
+          recommendation={recommendation}
+          clientName={client.name}
+          action={
+            canEditClient(user.role) ? applyStatusRecommendation.bind(null, client.id, recommendation.to) : null
+          }
+        />
+      )}
 
       {disimpan && (
         <p role="status" className="rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
@@ -147,6 +160,9 @@ export default async function ClientDetailPage({ params, searchParams }) {
             <Item label="Terbit / kedaluwarsa">
               {formatDate(client.issuedAt)} / {formatDate(client.expiresAt)}
             </Item>
+            {client.status === "beku" && (
+              <Item label="Dibekukan sejak">{client.frozenAt ? formatDate(client.frozenAt) : "Tidak tercatat"}</Item>
+            )}
             <Item label="Tenggat lapor ke otoritas">{formatDate(certificate.deadline)}</Item>
             <Item label="Tanggal lapor">{formatDate(certificate.reportedAt)}</Item>
             <Item label="Status pelaporan">

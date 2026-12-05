@@ -86,6 +86,9 @@ model Client {
   expiresAt             DateTime?      @db.Date
   certificateReportedAt DateTime?      @db.Date
   status                ClientStatus   @default(proses)
+  // Tanggal mulai beku (rule 5.8: rekomendasi cabut setelah beku > 60 hari).
+  // Kosong jika status bukan beku, atau data lama yang tanggalnya tidak diketahui.
+  frozenAt              DateTime?      @db.Date
   surveillances         Surveillance[]
   resolutions           Resolution[]
 

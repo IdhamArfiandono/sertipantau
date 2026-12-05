@@ -49,10 +49,10 @@ Perintah `db:*` membaca `.env.local` lewat `dotenv-cli`. Jangan memakai `npx pri
 
 ## Progress (update per 2026-12-05)
 
-Tahap 1–8 selesai (lihat SPEC.md bagian 10). **Berikutnya: Tahap 9 (polish: README, screenshot).**
+Tahap 1–8 dan 8b selesai (lihat SPEC.md bagian 10). **Berikutnya: Tahap 9 (polish: README, screenshot).**
 
 - Live: https://sertipantau.vercel.app (auto-deploy dari push ke `main` di GitHub `IdhamArfiandono/sertipantau`)
-- Neon sudah dimigrasi dan di-seed (8 LS, 200 klien, ±560 penilikan, 34 libur, 10 resolusi (5 disetujui, 4 diajukan pengawas, 1 ditolak), 7 klien segera kedaluwarsa (satu per LS, termasuk LS akun lembaga) + 1 kedaluwarsa, 3 akun `admin`/`pengawas`/`lembaga` password `demo1234`; akun `lembaga` terikat ke "PT Sertifika Nusantara")
+- Neon sudah dimigrasi dan di-seed (8 LS, 200 klien, ±560 penilikan, 34 libur, 10 resolusi (5 disetujui, 4 diajukan pengawas, 1 ditolak), 7 klien segera kedaluwarsa (satu per LS, termasuk LS akun lembaga) + 2 kedaluwarsa (satu > 30 hari: rekomendasi Bekukan), 30 klien beku dengan `frozenAt` (dua > 60 hari: rekomendasi Cabut), 3 akun `admin`/`pengawas`/`lembaga` password `demo1234`; akun `lembaga` terikat ke "PT Sertifika Nusantara")
 - Env Vercel: `DATABASE_URL`, `DIRECT_URL`, `AUTH_SECRET`. Lokal (`.env.local`) juga `AUTH_TRUST_HOST=true`. Jangan menulis `AUTH_URL=""` (kosong membuat login gagal)
 
 ### Struktur yang sudah ada
@@ -77,6 +77,8 @@ Tahap 1–8 selesai (lihat SPEC.md bagian 10). **Berikutnya: Tahap 9 (polish: RE
 - `lib/rules/expiry.js` + test: `getExpiryStatus(expiresAt, today, threshold=90)` (rule 5.7, kembalikan `{ status, label, daysLeft }`), `getClientExpiry(client, today)` (hanya status aktif)
 - `lib/clients/expiry.js` + test: `expiringClientsWhere(user, today)` (Prisma where: aktif, `expiresAt <= today+90`, scope role), `groupExpiringClients` (soon/expired, urut terdekat)
 - Pemberitahuan kedaluwarsa: seksi di dashboard, badge jumlah di menu Dashboard (semua role, scoped), `ExpiryBadge.jsx` di daftar klien (kolom Kedaluwarsa) dan header detail klien
+- Tahap 8b: `lib/rules/status.js` + test (`recommendStatusChange`, rule 5.8: aktif kedaluwarsa > 30 hari → bekukan, beku > 60 hari → cabut, `frozenAt` null → tanpa rekomendasi). `lib/clients/status.js` + test (`checkStatusTransition`, `nextFrozenAt`, `shouldResetResolutions`, `statusRecommendationWhere`). Kolom `Client.frozenAt` (migrasi `client_frozen_at`, tanpa backfill)
+- `app/(app)/clients/actions.js`: `updateClient` membaca status lama, menegakkan aturan transisi, update dengan `where: { id, status: lama }`, cabut → proses menghapus `Resolution`; `applyStatusRecommendation(clientId, target)` (canEditClient, hitung ulang rule, updateMany bersyarat, `refresh()`). `StatusRecommendation.jsx` (banner detail / tombol compact dashboard, `window.confirm`)
 - Tabel per LS di dashboard: nama LS dan Total link ke `/clients?lembaga=<id>`
 - `app/(app)/FollowUpStatus.jsx`: tampilan status tindak lanjut, dipakai detail klien dan Monitoring
 - Sidebar: menu Monitoring hanya admin & pengawas; admin melihat badge jumlah `diajukan` (`prisma.resolution.count` di layout)

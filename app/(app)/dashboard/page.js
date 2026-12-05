@@ -4,14 +4,19 @@
 // Pemberitahuan sertifikat akan kedaluwarsa (rule 5.7) dihitung saat halaman dibuka.
 import Link from "next/link";
 import { requireUser } from "@/lib/auth/session";
-import { clientScopeWhere } from "@/lib/auth/permissions";
+import { canEditClient, clientScopeWhere } from "@/lib/auth/permissions";
 import { expiringClientsWhere, groupExpiringClients } from "@/lib/clients/expiry";
+import { statusRecommendationWhere } from "@/lib/clients/status";
 import { CLIENT_STATUSES, CLIENT_STATUS_LABELS, toQueryString } from "@/lib/clients/query";
 import { formatDate } from "@/lib/format";
 import { buildLembagaTable, countIssuedPerMonth, parseYear, summarizeStatusCounts, yearRange } from "@/lib/dashboard/stats";
+import { recommendStatusChange } from "@/lib/rules/status";
 import { todayKey } from "@/lib/today";
 import prisma from "@/lib/prisma";
+import Badge from "../Badge";
 import ExpiryBadge from "../ExpiryBadge";
+import StatusRecommendation from "../StatusRecommendation";
+import { applyStatusRecommendation } from "../clients/actions";
 import IssuedChart from "./IssuedChart";
 
 export const metadata = { title: "Dashboard | SertiPantau" };
@@ -65,7 +70,7 @@ export default async function DashboardPage({ searchParams }) {
   const isLembaga = user.role === "lembaga";
 
   const today = todayKey();
-  const [statusRows, lembagaStatusRows, lembagaList, issuedRange, expiringRows] = await Promise.all([
+  const [statusRows, lembagaStatusRows, lembagaList, issuedRange, expiringRows, recommendationRows] = await Promise.all([
     prisma.client.groupBy({ by: ["status"], where: scope, _count: { _all: true } }),
     prisma.client.groupBy({ by: ["lembagaId", "status"], where: scope, _count: { _all: true } }),
     prisma.lembaga.findMany({
@@ -78,6 +83,17 @@ export default async function DashboardPage({ searchParams }) {
       where: expiringClientsWhere(user, today),
       select: { id: true, name: true, status: true, expiresAt: true, lembaga: { select: { code: true } } },
       orderBy: { expiresAt: "asc" },
+    }),
+    prisma.client.findMany({
+      where: statusRecommendationWhere(user, today),
+      select: {
+        id: true,
+        name: true,
+        status: true,
+        expiresAt: true,
+        frozenAt: true,
+        lembaga: { select: { code: true } },
+      },
     }),
   ]);
 
@@ -104,6 +120,12 @@ export default async function DashboardPage({ searchParams }) {
   );
   const yearTotal = monthly.reduce((sum, m) => sum + m.count, 0);
   const expiring = groupExpiringClients(expiringRows, today);
+  // Rule 5.8: query hanya mengambil kandidat, keputusan akhir tetap dari rule.
+  const recommendations = recommendationRows
+    .map((c) => ({ ...c, recommendation: recommendStatusChange(c, today) }))
+    .filter((c) => c.recommendation)
+    .sort((a, b) => b.recommendation.days - a.recommendation.days);
+  const canApply = canEditClient(user.role);
 
   return (
     <main className="flex flex-col gap-6">
@@ -154,6 +176,50 @@ export default async function DashboardPage({ searchParams }) {
             empty="Tidak ada."
           />
         </div>
+      </section>
+
+      <section className="rounded-xl border border-stone-200 bg-white p-5" aria-labelledby="recommendation-heading">
+        <h2 id="recommendation-heading" className="font-semibold text-stone-900">
+          Rekomendasi perubahan status{" "}
+          <span className="font-normal text-stone-400">({recommendations.length})</span>
+        </h2>
+        <p className="mb-3 text-sm text-stone-500">
+          Bekukan jika sertifikat kedaluwarsa lebih dari 30 hari; cabut jika sudah beku lebih dari 60 hari tanpa
+          perbaikan.
+        </p>
+        {recommendations.length === 0 ? (
+          <p className="text-sm text-stone-400">Tidak ada rekomendasi.</p>
+        ) : (
+          <ul className="max-h-80 divide-y divide-stone-100 overflow-y-auto">
+            {recommendations.map((c) => {
+              const r = c.recommendation;
+              return (
+                <li key={c.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                  <div className="min-w-0">
+                    <Link href={`/clients/${c.id}`} className="block truncate font-medium text-stone-900 hover:underline">
+                      {c.name}
+                    </Link>
+                    <p className="text-xs text-stone-500">
+                      {c.lembaga.code} ·{" "}
+                      {r.to === "beku" ? `kedaluwarsa ${r.days} hari` : `beku ${r.days} hari`}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-3">
+                    <Badge tone={r.to === "beku" ? "kuning" : "merah"}>{r.to === "beku" ? "Bekukan" : "Cabut"}</Badge>
+                    {canApply && (
+                      <StatusRecommendation
+                        compact
+                        recommendation={r}
+                        clientName={c.name}
+                        action={applyStatusRecommendation.bind(null, c.id, r.to)}
+                      />
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </section>
 
       <section className="rounded-xl border border-stone-200 bg-white p-5">
