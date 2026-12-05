@@ -10,6 +10,7 @@ import { BUSINESS_TYPE_LABELS, CLIENT_STATUS_LABELS, parseClientId } from "@/lib
 import { getClientExpiry } from "@/lib/rules/expiry";
 import { REPORT_STATUS } from "@/lib/rules/reporting";
 import { recommendStatusChange } from "@/lib/rules/status";
+import { stageLabel, toWarningView } from "@/lib/monitoring/warnings";
 import { formatDate, formatNumber } from "@/lib/format";
 import { todayKey } from "@/lib/today";
 import prisma from "@/lib/prisma";
@@ -17,6 +18,7 @@ import Badge from "../../Badge";
 import ExpiryBadge from "../../ExpiryBadge";
 import FollowUpStatus from "../../FollowUpStatus";
 import StatusRecommendation from "../../StatusRecommendation";
+import WarningList from "../../WarningList";
 import { applyStatusRecommendation, deleteClient } from "../actions";
 import DeleteClientButton from "./DeleteClientButton";
 
@@ -63,6 +65,10 @@ export default async function ClientDetailPage({ params, searchParams }) {
         surveillances: { orderBy: { sequence: "asc" } },
         resolutions: {
           include: { user: { select: { username: true } }, reviewedBy: { select: { username: true } } },
+        },
+        warnings: {
+          include: { issuedBy: { select: { username: true } } },
+          orderBy: [{ issuedAt: "desc" }, { id: "desc" }],
         },
       },
     }),
@@ -230,6 +236,17 @@ export default async function ClientDetailPage({ params, searchParams }) {
               </tbody>
             </table>
           </div>
+        )}
+      </section>
+
+      <section className="rounded-xl border border-stone-200 bg-white p-5">
+        <h2 className="mb-1 font-semibold text-stone-900">Riwayat teguran</h2>
+        {client.warnings.length === 0 ? (
+          <p className="text-sm text-stone-500">Belum ada teguran untuk klien ini.</p>
+        ) : (
+          <WarningList
+            warnings={client.warnings.map((w) => ({ ...toWarningView(w), violationLabel: stageLabel(w.stage) }))}
+          />
         )}
       </section>
     </main>

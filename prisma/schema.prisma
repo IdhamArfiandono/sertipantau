@@ -37,6 +37,12 @@ enum SurveillanceStatus {
 }
 
 // Alur tindak lanjut (maker-checker): pengawas mengajukan, admin menyetujui/menolak.
+// Tangga sanksi (rule 5.9). Pembekuan bukan teguran: dicatat lewat status klien.
+enum WarningLevel {
+  teguran_1
+  teguran_2
+}
+
 enum ResolutionStatus {
   diajukan
   disetujui
@@ -44,13 +50,14 @@ enum ResolutionStatus {
 }
 
 model Lembaga {
-  id           Int      @id @default(autoincrement())
-  name         String   @unique
-  code         String   @unique
-  accreditedAt DateTime @db.Date
-  isActive     Boolean  @default(true)
+  id           Int       @id @default(autoincrement())
+  name         String    @unique
+  code         String    @unique
+  accreditedAt DateTime  @db.Date
+  isActive     Boolean   @default(true)
   users        User[]
   clients      Client[]
+  warnings     Warning[]
 }
 
 model User {
@@ -63,6 +70,7 @@ model User {
   // Dua relasi ke Resolution, jadi masing-masing perlu nama.
   submittedResolutions Resolution[] @relation("SubmittedResolutions")
   reviewedResolutions  Resolution[] @relation("ReviewedResolutions")
+  issuedWarnings       Warning[]
 }
 
 model Client {
@@ -91,6 +99,7 @@ model Client {
   frozenAt              DateTime?      @db.Date
   surveillances         Surveillance[]
   resolutions           Resolution[]
+  warnings              Warning[]
 
   @@index([lembagaId, status])
   @@index([status])
@@ -128,6 +137,28 @@ model Resolution {
 
   @@unique([clientId, stage])
   @@index([status])
+}
+
+// Teguran yang dikirim pengawas/admin ke LS (tanpa persetujuan admin).
+// Muncul sebagai pemberitahuan untuk akun lembaga.
+model Warning {
+  id         Int          @id @default(autoincrement())
+  clientId   Int
+  client     Client       @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  // LS tujuan saat teguran dikirim (bukan diturunkan dari klien), supaya teguran
+  // tidak berpindah ke LS lain jika klien dipindah LS.
+  lembagaId  Int
+  lembaga    Lembaga      @relation(fields: [lembagaId], references: [id])
+  stage      String
+  level      WarningLevel
+  message    String
+  issuedAt   DateTime     @db.Date
+  issuedById Int
+  issuedBy   User         @relation(fields: [issuedById], references: [id])
+  readAt     DateTime?    @db.Date
+
+  @@unique([clientId, stage, level])
+  @@index([lembagaId, readAt])
 }
 
 model Holiday {

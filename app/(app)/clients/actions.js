@@ -8,7 +8,7 @@ import { redirect } from "next/navigation";
 import { Prisma } from "@prisma/client";
 import { getCurrentUser } from "@/lib/auth/session";
 import { canDeleteClient, canEditClient, clientScopeWhere } from "@/lib/auth/permissions";
-import { checkStatusTransition, nextFrozenAt, shouldResetResolutions } from "@/lib/clients/status";
+import { checkStatusTransition, nextFrozenAt, startsNewCertificationCycle } from "@/lib/clients/status";
 import { validateClientInput } from "@/lib/clients/validate";
 import { recommendStatusChange } from "@/lib/rules/status";
 import { buildSurveillanceSchedule } from "@/lib/rules/surveillance";
@@ -130,8 +130,9 @@ export async function updateClient(clientId, _prevState, formData) {
       // Status lama ikut di WHERE: jika status diubah orang lain sejak dibaca,
       // update gagal (P2025) dan aturan transisi tidak terlewati.
       prisma.client.update({ where: { id: clientId, status: current.status }, data: { ...data, frozenAt } }),
-      ...(shouldResetResolutions(current.status, data.status)
-        ? [prisma.resolution.deleteMany({ where: { clientId } })]
+      // Sertifikasi ulang: riwayat sanksi sertifikat lama tidak dibawa ke sertifikat baru.
+      ...(startsNewCertificationCycle(current.status, data.status)
+        ? [prisma.resolution.deleteMany({ where: { clientId } }), prisma.warning.deleteMany({ where: { clientId } })]
         : []),
       prisma.surveillance.deleteMany({ where: { clientId, sequence: { gt: schedule.length } } }),
       ...schedule.map((row) =>

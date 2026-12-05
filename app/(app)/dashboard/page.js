@@ -7,6 +7,7 @@ import { requireUser } from "@/lib/auth/session";
 import { canEditClient, clientScopeWhere } from "@/lib/auth/permissions";
 import { expiringClientsWhere, groupExpiringClients } from "@/lib/clients/expiry";
 import { statusRecommendationWhere } from "@/lib/clients/status";
+import { notificationsWhere, stageLabel, toWarningView } from "@/lib/monitoring/warnings";
 import { CLIENT_STATUSES, CLIENT_STATUS_LABELS, toQueryString } from "@/lib/clients/query";
 import { formatDate } from "@/lib/format";
 import { buildLembagaTable, countIssuedPerMonth, parseYear, summarizeStatusCounts, yearRange } from "@/lib/dashboard/stats";
@@ -16,6 +17,7 @@ import prisma from "@/lib/prisma";
 import Badge from "../Badge";
 import ExpiryBadge from "../ExpiryBadge";
 import StatusRecommendation from "../StatusRecommendation";
+import WarningList from "../WarningList";
 import { applyStatusRecommendation } from "../clients/actions";
 import IssuedChart from "./IssuedChart";
 
@@ -70,7 +72,8 @@ export default async function DashboardPage({ searchParams }) {
   const isLembaga = user.role === "lembaga";
 
   const today = todayKey();
-  const [statusRows, lembagaStatusRows, lembagaList, issuedRange, expiringRows, recommendationRows] = await Promise.all([
+  const [statusRows, lembagaStatusRows, lembagaList, issuedRange, expiringRows, recommendationRows, unreadWarnings] =
+    await Promise.all([
     prisma.client.groupBy({ by: ["status"], where: scope, _count: { _all: true } }),
     prisma.client.groupBy({ by: ["lembagaId", "status"], where: scope, _count: { _all: true } }),
     prisma.lembaga.findMany({
@@ -95,6 +98,14 @@ export default async function DashboardPage({ searchParams }) {
         lembaga: { select: { code: true } },
       },
     }),
+    // Teguran belum dibaca: hanya untuk akun lembaga (halaman pertama setelah login).
+    isLembaga
+      ? prisma.warning.findMany({
+          where: notificationsWhere(user, { unreadOnly: true }),
+          orderBy: [{ issuedAt: "desc" }, { id: "desc" }],
+          include: { client: { select: { id: true, name: true } }, issuedBy: { select: { username: true } } },
+        })
+      : [],
   ]);
 
   // Tahun grafik: dari ?year=, default tahun berjalan (atau tahun terakhir yang punya data).
@@ -133,6 +144,30 @@ export default async function DashboardPage({ searchParams }) {
         <h1 className="text-2xl font-semibold text-stone-900">Dashboard</h1>
         {isLembaga && lembagaList[0] && <p className="mt-1 text-sm text-stone-600">{lembagaList[0].name}</p>}
       </div>
+
+      {isLembaga && unreadWarnings.length > 0 && (
+        <section
+          className="rounded-xl border border-orange-200 bg-orange-50 p-5"
+          aria-labelledby="warning-heading"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <h2 id="warning-heading" className="font-semibold text-orange-900">
+              Teguran belum dibaca ({unreadWarnings.length})
+            </h2>
+            <Link href="/notifications" className="text-sm font-medium text-orange-900 hover:underline">
+              Lihat semua pemberitahuan &rarr;
+            </Link>
+          </div>
+          <div className="mt-2 rounded-lg bg-white px-4">
+            <WarningList
+              showClient
+              warnings={unreadWarnings
+                .slice(0, 5)
+                .map((r) => ({ ...toWarningView(r), client: r.client, violationLabel: stageLabel(r.stage) }))}
+            />
+          </div>
+        </section>
+      )}
 
       {params.ditolak && (
         <p role="alert" className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">

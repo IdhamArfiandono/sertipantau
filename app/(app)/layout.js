@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { requireUser } from "@/lib/auth/session";
 import { ROLES, ROLE_LABELS, canReviewResolution } from "@/lib/auth/permissions";
 import { expiringClientsWhere } from "@/lib/clients/expiry";
+import { notificationsWhere } from "@/lib/monitoring/warnings";
 import { todayKey } from "@/lib/today";
 import prisma from "@/lib/prisma";
 import LogoutButton from "./LogoutButton";
@@ -17,10 +18,13 @@ export default async function AppLayout({ children }) {
   const isStaff = user.role === ROLES.ADMIN || user.role === ROLES.PENGAWAS;
   // Angka badge sidebar, diambil paralel:
   // - sertifikat klien aktif yang segera/sudah kedaluwarsa (rule 5.7), per LS untuk akun lembaga;
-  // - pengajuan tindak lanjut yang menunggu persetujuan (hanya untuk admin).
-  const [expiring, pending] = await Promise.all([
+  // - pengajuan tindak lanjut yang menunggu persetujuan (hanya untuk admin);
+  // - teguran yang belum dibaca (hanya untuk akun lembaga, LS-nya sendiri).
+  const isLembaga = user.role === ROLES.LEMBAGA;
+  const [expiring, pending, unreadWarnings] = await Promise.all([
     prisma.client.count({ where: expiringClientsWhere(user, todayKey()) }),
     canReviewResolution(user.role) ? prisma.resolution.count({ where: { status: "diajukan" } }) : 0,
+    isLembaga ? prisma.warning.count({ where: notificationsWhere(user, { unreadOnly: true }) }) : 0,
   ]);
 
   const links = [
@@ -32,6 +36,14 @@ export default async function AppLayout({ children }) {
     },
     { href: "/clients", label: "Klien", icon: "clients" },
   ];
+  if (isLembaga) {
+    links.push({
+      href: "/notifications",
+      label: "Pemberitahuan",
+      icon: "notifications",
+      badge: unreadWarnings > 0 ? { count: unreadWarnings, title: `${unreadWarnings} teguran belum dibaca` } : null,
+    });
+  }
   if (isStaff) {
     links.push({
       href: "/monitoring",

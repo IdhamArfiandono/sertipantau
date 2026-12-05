@@ -1,12 +1,13 @@
 // Monitoring (admin & pengawas): daftar pelanggaran (rule 5.2 dan 5.5),
-// rekomendasi sanksi (5.6), dan alur tindak lanjut pengajuan -> persetujuan.
+// tangga sanksi (5.9: Teguran 1 -> Teguran 2 -> Bekukan), dan alur tindak
+// lanjut pengajuan -> persetujuan.
 // Pelanggaran dihitung saat halaman dibuka (lib/monitoring/violations.js).
 // Filter LS dan jenis usaha di query Prisma; jenis pelanggaran dan status
 // tindak lanjut di JavaScript karena keduanya hasil hitungan (lihat lib/monitoring/query.js).
 import Form from "next/form";
 import Link from "next/link";
 import { requireRole } from "@/lib/auth/session";
-import { ROLES, canReviewResolution } from "@/lib/auth/permissions";
+import { ROLES, canEditClient, canReviewResolution, canSendWarning } from "@/lib/auth/permissions";
 import { BUSINESS_TYPES, BUSINESS_TYPE_LABELS, CLIENT_STATUS_LABELS, getPagination } from "@/lib/clients/query";
 import {
   buildMonitoringWhere,
@@ -17,24 +18,21 @@ import {
 } from "@/lib/monitoring/query";
 import { FOLLOW_UP, FOLLOW_UP_LABELS, RESOLUTION_STATUS } from "@/lib/monitoring/resolution";
 import { VIOLATION_KIND_LABELS, buildViolations } from "@/lib/monitoring/violations";
-import { SANCTION } from "@/lib/rules/sanction";
+import { defaultWarningMessage } from "@/lib/monitoring/warnings";
+import { SANCTION_STEP, SANCTION_STEP_LABELS } from "@/lib/rules/sanction-ladder";
 import { formatDate } from "@/lib/format";
 import { todayKey } from "@/lib/today";
 import prisma from "@/lib/prisma";
 import Badge from "../Badge";
 import FollowUpStatus from "../FollowUpStatus";
 import PendingButton from "../PendingButton";
-import { reviewResolution, submitResolution } from "./actions";
+import { freezeForViolation, reviewResolution, sendWarning, submitResolution } from "./actions";
 import { ReviewResolutionForms, SubmitResolutionForm } from "./ResolutionActions";
+import { FreezeButton, SendWarningForm } from "./SanctionActions";
 
 export const metadata = { title: "Monitoring | SertiPantau" };
 
 const CLIENT_STATUS_TONE = { aktif: "hijau", proses: "biru", beku: "kuning", cabut: "merah" };
-const SANCTION_TONE = {
-  [SANCTION.WARNING_1]: "kuning",
-  [SANCTION.WARNING_2]: "oranye",
-  [SANCTION.SUSPENSION]: "merah",
-};
 
 const FOLLOW_UP_TABS = [
   { value: "", label: "Semua", countKey: "semua" },
@@ -43,6 +41,48 @@ const FOLLOW_UP_TABS = [
   { value: FOLLOW_UP.REJECTED, label: "Ditolak", countKey: FOLLOW_UP.REJECTED },
   { value: FOLLOW_UP.DONE, label: "Sudah", countKey: FOLLOW_UP.DONE },
 ];
+
+/** Kolom "Sanksi": riwayat teguran + tombol langkah berikutnya (rule 5.9). */
+function SanctionCell({ violation, user }) {
+  const { warnings, nextStep } = violation;
+  return (
+    <div className="flex flex-col items-start gap-2">
+      {warnings.length > 0 && (
+        <ul className="flex flex-col gap-1 text-xs text-stone-600">
+          {warnings.map((w) => (
+            <li key={w.id}>
+              <span className="font-medium text-stone-800">{w.levelLabel}</span> · {formatDate(w.issuedAt)} ·{" "}
+              {w.readAt ? `dibaca LS ${formatDate(w.readAt)}` : <span className="text-orange-700">belum dibaca LS</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {nextStep === null && warnings.length === 0 && <span className="text-xs text-stone-400">-</span>}
+      {nextStep === null && violation.followUp === FOLLOW_UP.DONE && warnings.length > 0 && (
+        <span className="text-xs text-stone-400">Kasus ditutup</span>
+      )}
+
+      {(nextStep === SANCTION_STEP.WARNING_1 || nextStep === SANCTION_STEP.WARNING_2) && canSendWarning(user.role) && (
+        <SendWarningForm
+          action={sendWarning.bind(null, violation.clientId, violation.stage, nextStep)}
+          label={SANCTION_STEP_LABELS[nextStep]}
+          defaultMessage={defaultWarningMessage({
+            level: nextStep,
+            clientName: violation.clientName,
+            label: violation.label,
+          })}
+        />
+      )}
+      {nextStep === SANCTION_STEP.FREEZE && canEditClient(user.role) && (
+        <FreezeButton
+          action={freezeForViolation.bind(null, violation.clientId, violation.stage)}
+          clientName={violation.clientName}
+        />
+      )}
+    </div>
+  );
+}
 
 function FollowUpCell({ violation, user, today }) {
   const { resolution } = violation;
@@ -92,6 +132,7 @@ export default async function MonitoringPage({ searchParams }) {
         resolutions: {
           include: { user: { select: { username: true } }, reviewedBy: { select: { username: true } } },
         },
+        warnings: { include: { issuedBy: { select: { username: true } } } },
       },
     }),
     prisma.holiday.findMany({ select: { date: true } }),
@@ -112,8 +153,9 @@ export default async function MonitoringPage({ searchParams }) {
       <div>
         <h1 className="text-2xl font-semibold text-stone-900">Monitoring Pelanggaran</h1>
         <p className="mt-1 text-sm text-stone-600">
-          Dihitung per {formatDate(today)}. Rekomendasi sanksi berdasarkan lama pelanggaran: sampai 5 hari Teguran 1,
-          sampai 8 hari Teguran 2, lebih dari itu Pembekuan.
+          Dihitung per {formatDate(today)}. Sanksi bertingkat per pelanggaran: Teguran 1, Teguran 2, lalu
+          Pembekuan (setelah beku lebih dari 60 hari muncul rekomendasi Cabut). Tindak lanjut yang disetujui admin
+          menutup kasus di tahap mana pun.
           {user.role === ROLES.PENGAWAS && " Tindak lanjut yang Anda ajukan menunggu persetujuan admin."}
         </p>
       </div>
@@ -199,7 +241,7 @@ export default async function MonitoringPage({ searchParams }) {
               <th className="px-4 py-2 font-medium">Klien</th>
               <th className="px-4 py-2 font-medium">Pelanggaran</th>
               <th className="px-4 py-2 font-medium">Periode</th>
-              <th className="px-4 py-2 font-medium">Rekomendasi</th>
+              <th className="px-4 py-2 font-medium">Sanksi</th>
               <th className="px-4 py-2 font-medium">Tindak lanjut</th>
             </tr>
           </thead>
@@ -223,12 +265,8 @@ export default async function MonitoringPage({ searchParams }) {
                   <br />
                   {v.endDate ? `Dipenuhi ${formatDate(v.endDate)}` : "Belum dipenuhi"}
                 </td>
-                <td className="whitespace-nowrap px-4 py-3">
-                  {v.followUp === FOLLOW_UP.DONE ? (
-                    <span className="text-xs text-stone-400">{v.sanction}</span>
-                  ) : (
-                    <Badge tone={SANCTION_TONE[v.sanction]}>{v.sanction}</Badge>
-                  )}
+                <td className="px-4 py-3">
+                  <SanctionCell violation={v} user={user} />
                 </td>
                 <td className="px-4 py-3">
                   <FollowUpCell violation={v} user={user} today={today} />

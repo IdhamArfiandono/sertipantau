@@ -54,6 +54,8 @@ Resolution         id, clientId, stage (string), status (diajukan|disetujui|dito
                    resolvedAt, note, userId (pengaju),
                    reviewedById?, reviewedAt?, reviewNote?
                    @@unique([clientId, stage])
+Warning            id, clientId, lembagaId (LS tujuan saat dikirim), stage, level (teguran_1|teguran_2),
+                   message, issuedAt, issuedById, readAt?          @@unique([clientId, stage, level])
 Holiday            id, date (unique), name
 ```
 
@@ -101,6 +103,8 @@ Urutan pengecekan:
 - ≤ 8 hari → Teguran 2
 - \> 8 hari → Pembekuan
 
+*(Sejak Tahap 8c fungsi ini tidak lagi ditampilkan di Monitoring; langkah sanksi mengikuti tangga bertingkat rule 5.9.)*
+
 Status tindak lanjut sebuah pelanggaran dibaca dari tabel `Resolution`:
 
 | Status `Resolution` | Tampil sebagai | Dihitung pelanggaran aktif? |
@@ -129,10 +133,19 @@ Aturan perpindahan status (berlaku di form edit dan tombol rekomendasi):
 | Dari | Ke | Aturan |
 |---|---|---|
 | `cabut` | `aktif` / `beku` | Ditolak. Sertifikasi ulang lewat `proses` (data sertifikat dikosongkan) |
-| `cabut` | `proses` | Boleh. Tindak lanjut pelanggaran sertifikat lama dihapus |
+| `cabut` | `proses` | Boleh. Tindak lanjut dan teguran sertifikat lama dihapus |
 | `beku` | `aktif` | Boleh jika `expiresAt` belum lewat (sertifikat diperbarui) |
 | apa pun | `beku` | `frozenAt` = hari ini (tetap jika sebelumnya sudah beku) |
 | `beku` | selain `beku` | `frozenAt` dikosongkan |
+
+### 5.9 `nextSanctionStep({ resolution, warnings, clientStatus })` *(Tahap 8c)*
+Tangga sanksi per pelanggaran (keputusan pemilik project, menggantikan 5.6 di Monitoring):
+- Tindak lanjut `disetujui` → `null` (kasus ditutup di tahap mana pun)
+- Klien bukan `aktif` → `null` (setelah beku, rule 5.8 yang berlaku: beku > 60 hari → Cabut)
+- Belum ada Teguran 1 → **Teguran 1**; sudah Teguran 1 → **Teguran 2**; sudah keduanya → **Bekukan**
+- Tindak lanjut `diajukan` / `ditolak` tidak menghentikan tangga
+
+Teguran dikirim pengawas atau admin **tanpa persetujuan admin**. Teguran adalah sanksi (pelanggaran tetap terbuka); tindak lanjut adalah penutupan kasus (tetap maker-checker).
 
 ## 6. Halaman (4 inti + pemberitahuan + 1 opsional)
 
@@ -148,7 +161,7 @@ Aturan perpindahan status (berlaku di form edit dan tombol rekomendasi):
    - Halaman detail klien: data, tenggat pelaporan, jadwal penilikan beserta statusnya
    - Tambah / edit / hapus untuk `admin` dan `pengawas` (hapus hanya `admin`)
 4. **Monitoring** (`/monitoring`, admin & pengawas)
-   - Daftar pelanggaran dari rule 5.2 dan 5.5, badge status, rekomendasi tindakan (5.6)
+   - Daftar pelanggaran dari rule 5.2 dan 5.5, badge status, kolom Sanksi (rule 5.9): riwayat teguran (dikirim, dibaca LS), tombol "Kirim Teguran 1/2" (pesan bisa diubah) atau "Bekukan" (dengan konfirmasi)
    - Filter: jenis pelanggaran, jenis usaha, LS
    - **Alur tindak lanjut (maker-checker):**
      1. Pengawas menekan "Ajukan tindak lanjut" (tanggal + catatan) → status `diajukan`
@@ -165,7 +178,13 @@ Aturan perpindahan status (berlaku di form edit dan tombol rekomendasi):
    - Daftar klien dan detail klien: badge "Segera Kedaluwarsa (n hari)" / "Kedaluwarsa"
    - Role `lembaga` hanya melihat klien LS-nya
    - *(Tahap 8b)* Rekomendasi perubahan status (rule 5.8): daftar di dashboard dan banner di detail klien. Tombol "Bekukan sekarang" / "Cabut sekarang" (dengan konfirmasi) untuk `admin` dan `pengawas`; `lembaga` hanya melihat
-6. *(Opsional, jika sempat)* **Import Excel sederhana**: upload file kecil (maks ±500 baris), diproses langsung dalam satu request, lalu tampilkan ringkasan berhasil/gagal per baris. Sediakan template.
+6. **Pemberitahuan teguran untuk lembaga** (`/notifications`, khusus `lembaga`) *(Tahap 8c)*
+   - Daftar teguran untuk klien LS-nya (belum dibaca di atas), tombol "Tandai dibaca" / "Tandai semua dibaca". Membuka halaman tidak mengubah status baca
+   - Dashboard lembaga: kotak "Teguran belum dibaca" di paling atas (maks 5) + link ke halaman Pemberitahuan
+   - Sidebar: badge jumlah belum dibaca. Tanpa email/push (batas Vercel)
+   - Detail klien (semua role): "Riwayat teguran"
+   - Query selalu dibatasi `lembagaId` akun; tandai dibaca memakai `updateMany` dengan `lembagaId` di WHERE
+7. *(Opsional, jika sempat)* **Import Excel sederhana**: upload file kecil (maks ±500 baris), diproses langsung dalam satu request, lalu tampilkan ringkasan berhasil/gagal per baris. Sediakan template.
 
 **Ditunda:** audit log, manajemen user, modul Laporan, import berat via queue, Docker, CI.
 
@@ -179,6 +198,7 @@ Aturan perpindahan status (berlaku di form edit dan tombol rekomendasi):
 - Tindak lanjut: beberapa `disetujui`, beberapa `diajukan` (supaya admin langsung punya pengajuan untuk diproses), dan satu `ditolak`
 - Beberapa klien aktif dengan `expiresAt` dalam 90 hari ke depan dan satu yang sudah lewat, supaya pemberitahuan kedaluwarsa muncul
 - Klien beku punya `frozenAt` (sebagian besar < 60 hari, dua > 60 hari) dan satu klien aktif kedaluwarsa > 30 hari, supaya rekomendasi Bekukan dan Cabut muncul
+- Teguran: LS akun lembaga punya teguran belum dibaca (termasuk satu Teguran 2), satu pelanggaran LS lain sudah Teguran 1 + 2 (tombol Bekukan muncul), beberapa Teguran 1 sudah dibaca. Semua menempel ke pelanggaran aktif
 
 Reset data: endpoint `POST /api/demo/reset` yang menjalankan ulang seed, hanya bisa dipanggil `admin`.
 
@@ -209,5 +229,6 @@ Status per 2026-12-05: ✅ selesai, ⏭️ berikutnya. Catatan teknis dan keputu
 7. ✅ Monitoring + tindak lanjut dengan alur pengajuan (pengawas) → persetujuan (admin)
 8. ✅ Pemberitahuan sertifikat akan kedaluwarsa (rule 5.7 + test, dashboard, badge)
    - 8b. ✅ Rekomendasi Bekukan/Cabut (rule 5.8 + test, kolom `frozenAt`, tombol terapkan, aturan perpindahan status)
+   - 8c. ✅ Teguran bertingkat + pemberitahuan lembaga (rule 5.9 + test, tabel `Warning`, halaman `/notifications`)
 9. ⏭️ Polish: README (akun demo, tabel hak akses per role, catatan data fiktif), screenshot **(berikutnya)**
 10. *(Opsional)* Import Excel sederhana
