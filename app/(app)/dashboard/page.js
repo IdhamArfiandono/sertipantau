@@ -1,13 +1,17 @@
 // Dashboard: kartu jumlah per status, grafik sertifikat terbit per bulan,
 // dan tabel per LS. Semua angka dihitung di database (count/groupBy) dan
 // dibatasi clientScopeWhere, jadi akun lembaga hanya melihat LS miliknya.
+// Pemberitahuan sertifikat akan kedaluwarsa (rule 5.7) dihitung saat halaman dibuka.
 import Link from "next/link";
 import { requireUser } from "@/lib/auth/session";
 import { clientScopeWhere } from "@/lib/auth/permissions";
+import { expiringClientsWhere, groupExpiringClients } from "@/lib/clients/expiry";
 import { CLIENT_STATUSES, CLIENT_STATUS_LABELS, toQueryString } from "@/lib/clients/query";
+import { formatDate } from "@/lib/format";
 import { buildLembagaTable, countIssuedPerMonth, parseYear, summarizeStatusCounts, yearRange } from "@/lib/dashboard/stats";
 import { todayKey } from "@/lib/today";
 import prisma from "@/lib/prisma";
+import ExpiryBadge from "../ExpiryBadge";
 import IssuedChart from "./IssuedChart";
 
 export const metadata = { title: "Dashboard | SertiPantau" };
@@ -22,13 +26,46 @@ const CARDS = [
 
 const toCountRows = (rows) => rows.map((r) => ({ ...r, count: r._count._all }));
 
+function ExpiryList({ title, description, clients, empty }) {
+  return (
+    <div className="flex flex-col">
+      <h3 className="text-sm font-semibold text-stone-900">
+        {title} <span className="font-normal text-stone-400">({clients.length})</span>
+      </h3>
+      <p className="mb-2 text-xs text-stone-500">{description}</p>
+      {clients.length === 0 ? (
+        <p className="text-sm text-stone-400">{empty}</p>
+      ) : (
+        <ul className="max-h-72 divide-y divide-stone-100 overflow-y-auto">
+          {clients.map((c) => (
+            <li key={c.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+              <div className="min-w-0">
+                <Link href={`/clients/${c.id}`} className="block truncate font-medium text-stone-900 hover:underline">
+                  {c.name}
+                </Link>
+                <p className="text-xs text-stone-500">
+                  {c.lembaga.code} · berakhir {formatDate(c.expiresAt)}
+                </p>
+              </div>
+              <span className="shrink-0 whitespace-nowrap">
+                <ExpiryBadge expiry={c.expiry} />
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export default async function DashboardPage({ searchParams }) {
   const user = await requireUser();
   const params = await searchParams;
   const scope = clientScopeWhere(user);
   const isLembaga = user.role === "lembaga";
 
-  const [statusRows, lembagaStatusRows, lembagaList, issuedRange] = await Promise.all([
+  const today = todayKey();
+  const [statusRows, lembagaStatusRows, lembagaList, issuedRange, expiringRows] = await Promise.all([
     prisma.client.groupBy({ by: ["status"], where: scope, _count: { _all: true } }),
     prisma.client.groupBy({ by: ["lembagaId", "status"], where: scope, _count: { _all: true } }),
     prisma.lembaga.findMany({
@@ -37,11 +74,16 @@ export default async function DashboardPage({ searchParams }) {
       orderBy: { name: "asc" },
     }),
     prisma.client.aggregate({ where: { ...scope, issuedAt: { not: null } }, _min: { issuedAt: true }, _max: { issuedAt: true } }),
+    prisma.client.findMany({
+      where: expiringClientsWhere(user, today),
+      select: { id: true, name: true, status: true, expiresAt: true, lembaga: { select: { code: true } } },
+      orderBy: { expiresAt: "asc" },
+    }),
   ]);
 
   // Tahun grafik: dari ?year=, default tahun berjalan (atau tahun terakhir yang punya data).
   const years = yearRange(issuedRange._min.issuedAt, issuedRange._max.issuedAt);
-  const currentYear = Number(todayKey().slice(0, 4));
+  const currentYear = Number(today.slice(0, 4));
   const defaultYear = years.includes(currentYear) ? currentYear : (years.at(-1) ?? currentYear);
   const year = parseYear(params.year, years, defaultYear);
 
@@ -61,6 +103,7 @@ export default async function DashboardPage({ searchParams }) {
     year,
   );
   const yearTotal = monthly.reduce((sum, m) => sum + m.count, 0);
+  const expiring = groupExpiringClients(expiringRows, today);
 
   return (
     <main className="flex flex-col gap-6">
@@ -89,6 +132,27 @@ export default async function DashboardPage({ searchParams }) {
         <div className="col-span-2 rounded-xl border border-l-4 border-stone-200 border-l-stone-900 bg-white p-4 lg:col-span-1">
           <p className="text-sm text-stone-500">Total klien</p>
           <p className="mt-1 text-3xl font-semibold tabular-nums text-stone-900">{totals.total}</p>
+        </div>
+      </section>
+
+      <section className="rounded-xl border border-stone-200 bg-white p-5" aria-labelledby="expiry-heading">
+        <h2 id="expiry-heading" className="font-semibold text-stone-900">
+          Pemberitahuan sertifikat kedaluwarsa
+        </h2>
+        <p className="mb-4 text-sm text-stone-500">Klien aktif, dihitung per {formatDate(today)}.</p>
+        <div className="grid gap-6 md:grid-cols-2">
+          <ExpiryList
+            title="Segera Kedaluwarsa"
+            description="Berakhir dalam 90 hari ke depan."
+            clients={expiring.soon}
+            empty="Tidak ada sertifikat yang berakhir dalam 90 hari."
+          />
+          <ExpiryList
+            title="Kedaluwarsa"
+            description="Sudah lewat, tetapi status klien masih aktif."
+            clients={expiring.expired}
+            empty="Tidak ada."
+          />
         </div>
       </section>
 

@@ -187,6 +187,6 @@ Status per 2026-12-05: ✅ selesai, ⏭️ berikutnya. Catatan teknis dan keputu
 5. ✅ Daftar Klien + detail
 6. ✅ Dashboard + grafik
 7. ✅ Monitoring + tindak lanjut dengan alur pengajuan (pengawas) → persetujuan (admin)
-8. ⏭️ Pemberitahuan sertifikat akan kedaluwarsa (rule 5.7 + test, dashboard, badge) **(berikutnya)**
-9. Polish: README (akun demo, tabel hak akses per role, catatan data fiktif), screenshot
+8. ✅ Pemberitahuan sertifikat akan kedaluwarsa (rule 5.7 + test, dashboard, badge)
+9. ⏭️ Polish: README (akun demo, tabel hak akses per role, catatan data fiktif), screenshot **(berikutnya)**
 10. *(Opsional)* Import Excel sederhana

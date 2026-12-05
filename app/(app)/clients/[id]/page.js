@@ -7,11 +7,13 @@ import { requireUser } from "@/lib/auth/session";
 import { canDeleteClient, canEditClient, clientScopeWhere } from "@/lib/auth/permissions";
 import { buildClientCompliance } from "@/lib/clients/compliance";
 import { BUSINESS_TYPE_LABELS, CLIENT_STATUS_LABELS, parseClientId } from "@/lib/clients/query";
+import { getClientExpiry } from "@/lib/rules/expiry";
 import { REPORT_STATUS } from "@/lib/rules/reporting";
 import { formatDate, formatNumber } from "@/lib/format";
 import { todayKey } from "@/lib/today";
 import prisma from "@/lib/prisma";
 import Badge from "../../Badge";
+import ExpiryBadge from "../../ExpiryBadge";
 import FollowUpStatus from "../../FollowUpStatus";
 import { deleteClient } from "../actions";
 import DeleteClientButton from "./DeleteClientButton";
@@ -75,6 +77,7 @@ export default async function ClientDetailPage({ params, searchParams }) {
     today,
   });
 
+  const expiry = getClientExpiry(client, today);
   const { disimpan } = await searchParams;
 
   return (
@@ -90,6 +93,7 @@ export default async function ClientDetailPage({ params, searchParams }) {
           <h1 className="mt-1 text-2xl font-semibold text-stone-900">{client.name}</h1>
           <p className="mt-1 flex items-center gap-2 text-sm text-stone-600">
             <Badge tone={CLIENT_STATUS_TONE[client.status]}>{CLIENT_STATUS_LABELS[client.status]}</Badge>
+            <ExpiryBadge expiry={expiry} />
             {client.lembaga.name}
           </p>
         </div>

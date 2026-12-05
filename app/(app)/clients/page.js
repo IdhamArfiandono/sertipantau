@@ -17,7 +17,10 @@ import {
   toQueryString,
 } from "@/lib/clients/query";
 import { formatDate } from "@/lib/format";
+import { getClientExpiry } from "@/lib/rules/expiry";
+import { todayKey } from "@/lib/today";
 import prisma from "@/lib/prisma";
+import ExpiryBadge from "../ExpiryBadge";
 import PendingButton from "../PendingButton";
 
 export const metadata = { title: "Klien | SertiPantau" };
@@ -61,6 +64,7 @@ export default async function ClientsPage({ searchParams }) {
     select: {
       id: true,
       name: true,
+      status: true,
       businessType: true,
       province: true,
       certificateNumber: true,
@@ -72,6 +76,7 @@ export default async function ClientsPage({ searchParams }) {
 
   const countByStatus = Object.fromEntries(statusCounts.map((row) => [row.status, row._count._all]));
   const current = { ...filters, page };
+  const today = todayKey();
   const { dihapus } = params;
 
   return (
@@ -216,7 +221,12 @@ export default async function ClientsPage({ searchParams }) {
                 <td className="px-4 py-2 text-stone-600">{c.province}</td>
                 <td className="px-4 py-2 font-mono text-xs text-stone-600">{c.certificateNumber ?? "-"}</td>
                 <td className="px-4 py-2 text-stone-600">{formatDate(c.issuedAt)}</td>
-                <td className="px-4 py-2 text-stone-600">{formatDate(c.expiresAt)}</td>
+                <td className="px-4 py-2 text-stone-600">
+                  <span className="flex items-center gap-2">
+                    {formatDate(c.expiresAt)}
+                    <ExpiryBadge expiry={getClientExpiry(c, today)} />
+                  </span>
+                </td>
               </tr>
             ))}
             {clients.length === 0 && (

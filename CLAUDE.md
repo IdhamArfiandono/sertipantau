@@ -49,10 +49,10 @@ Perintah `db:*` membaca `.env.local` lewat `dotenv-cli`. Jangan memakai `npx pri
 
 ## Progress (update per 2026-12-05)
 
-Tahap 1–7 selesai (lihat SPEC.md bagian 10). **Berikutnya: Tahap 8 (pemberitahuan sertifikat akan kedaluwarsa).**
+Tahap 1–8 selesai (lihat SPEC.md bagian 10). **Berikutnya: Tahap 9 (polish: README, screenshot).**
 
 - Live: https://sertipantau.vercel.app (auto-deploy dari push ke `main` di GitHub `IdhamArfiandono/sertipantau`)
-- Neon sudah dimigrasi dan di-seed (8 LS, 200 klien, 540 penilikan, 34 libur, 10 resolusi (5 disetujui, 4 diajukan pengawas, 1 ditolak), 3 akun `admin`/`pengawas`/`lembaga` password `demo1234`; akun `lembaga` terikat ke "PT Sertifika Nusantara")
+- Neon sudah dimigrasi dan di-seed (8 LS, 200 klien, ±560 penilikan, 34 libur, 10 resolusi (5 disetujui, 4 diajukan pengawas, 1 ditolak), 7 klien segera kedaluwarsa (satu per LS, termasuk LS akun lembaga) + 1 kedaluwarsa, 3 akun `admin`/`pengawas`/`lembaga` password `demo1234`; akun `lembaga` terikat ke "PT Sertifika Nusantara")
 - Env Vercel: `DATABASE_URL`, `DIRECT_URL`, `AUTH_SECRET`. Lokal (`.env.local`) juga `AUTH_TRUST_HOST=true`. Jangan menulis `AUTH_URL=""` (kosong membuat login gagal)
 
 ### Struktur yang sudah ada
@@ -74,6 +74,10 @@ Tahap 1–7 selesai (lihat SPEC.md bagian 10). **Berikutnya: Tahap 8 (pemberitah
 - Status/target penilikan di detail dihitung dari rule (bukan kolom `Surveillance.status`/`targetDate`). Edit klien menyinkronkan baris Surveillance (upsert per sequence, hapus sequence berlebih)
 - `lib/monitoring/` fungsi murni + test: `resolution.js` (status `diajukan`/`disetujui`/`ditolak`, `toResolutionView`, `getFollowUpStatus` → `belum`/`menunggu`/`ditolak`/`sudah`, `validateResolutionInput`, `planSubmission`, `planReview`), `violations.js` (`buildViolations`: satu baris per pelanggaran, pakai `buildClientCompliance`), `query.js` (param URL `violation`, `followup`, `lembaga`, `type`, `page`)
 - `app/(app)/monitoring/`: `page.js` (requireRole admin/pengawas, tab status tindak lanjut + filter + pagination), `actions.js` (`submitResolution`, `reviewResolution`; role dicek, pelanggaran dihitung ulang dari DB, `updateMany` bersyarat status untuk race, P2003 = sesi basi, `refresh()`), `ResolutionActions.jsx` (form dalam `<details>`)
+- `lib/rules/expiry.js` + test: `getExpiryStatus(expiresAt, today, threshold=90)` (rule 5.7, kembalikan `{ status, label, daysLeft }`), `getClientExpiry(client, today)` (hanya status aktif)
+- `lib/clients/expiry.js` + test: `expiringClientsWhere(user, today)` (Prisma where: aktif, `expiresAt <= today+90`, scope role), `groupExpiringClients` (soon/expired, urut terdekat)
+- Pemberitahuan kedaluwarsa: seksi di dashboard, badge jumlah di menu Dashboard (semua role, scoped), `ExpiryBadge.jsx` di daftar klien (kolom Kedaluwarsa) dan header detail klien
+- Tabel per LS di dashboard: nama LS dan Total link ke `/clients?lembaga=<id>`
 - `app/(app)/FollowUpStatus.jsx`: tampilan status tindak lanjut, dipakai detail klien dan Monitoring
 - Sidebar: menu Monitoring hanya admin & pengawas; admin melihat badge jumlah `diajukan` (`prisma.resolution.count` di layout)
 
