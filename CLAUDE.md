@@ -52,7 +52,7 @@ Perintah `db:*` membaca `.env.local` lewat `dotenv-cli`. Jangan memakai `npx pri
 Tahap 1–8, 8b, dan 8c selesai (lihat SPEC.md bagian 10). **Berikutnya: Tahap 9 (polish: README, screenshot).**
 
 - Live: https://sertipantau.vercel.app (auto-deploy dari push ke `main` di GitHub `IdhamArfiandono/sertipantau`)
-- Neon sudah dimigrasi dan di-seed (8 LS, 200 klien, ±560 penilikan, 34 libur, 10 resolusi (5 disetujui, 4 diajukan pengawas, 1 ditolak), 7 teguran (LS akun lembaga: 2 belum dibaca), 7 klien segera kedaluwarsa (satu per LS, termasuk LS akun lembaga) + 2 kedaluwarsa (satu > 30 hari: rekomendasi Bekukan), 30 klien beku dengan `frozenAt` (dua > 60 hari: rekomendasi Cabut), 3 akun `admin`/`pengawas`/`lembaga` password `demo1234`; akun `lembaga` terikat ke "PT Sertifika Nusantara")
+- Neon sudah dimigrasi dan di-seed (8 LS, 200 klien, ±560 penilikan, 34 libur, 10 resolusi (5 disetujui, 4 diajukan pengawas, 1 ditolak), 7 teguran (LS akun lembaga: 2 belum dibaca), 7 klien segera kedaluwarsa (satu per LS, termasuk LS akun lembaga) + 2 kedaluwarsa (satu di LS akun lembaga) (satu > 30 hari: rekomendasi Bekukan), 30 klien beku dengan `frozenAt` (dua > 60 hari: rekomendasi Cabut), 3 akun `admin`/`pengawas`/`lembaga` password `demo1234`; akun `lembaga` terikat ke "PT Sertifika Nusantara")
 - Env Vercel: `DATABASE_URL`, `DIRECT_URL`, `AUTH_SECRET`. Lokal (`.env.local`) juga `AUTH_TRUST_HOST=true`. Jangan menulis `AUTH_URL=""` (kosong membuat login gagal)
 
 ### Struktur yang sudah ada
