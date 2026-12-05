@@ -123,7 +123,9 @@ export default async function DashboardPage({ searchParams }) {
       <section className="rounded-xl border border-stone-200 bg-white">
         <div className="p-5 pb-3">
           <h2 className="font-semibold text-stone-900">Klien per Lembaga Sertifikasi</h2>
-          <p className="text-sm text-stone-500">Klik angka untuk membuka daftar klien yang sesuai.</p>
+          <p className="text-sm text-stone-500">
+            Klik nama LS untuk melihat semua kliennya, atau klik angka untuk langsung ke status tertentu.
+          </p>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap">
@@ -142,7 +144,12 @@ export default async function DashboardPage({ searchParams }) {
               {lembagaTable.map((row) => (
                 <tr key={row.id} className="hover:bg-stone-50">
                   <td className="px-5 py-2">
-                    <span className="font-medium text-stone-900">{row.name}</span>{" "}
+                    <Link
+                      href={`/clients${toQueryString({ lembagaId: row.id })}`}
+                      className="font-medium text-stone-900 hover:underline"
+                    >
+                      {row.name}
+                    </Link>{" "}
                     <span className="text-stone-400">{row.code}</span>
                   </td>
                   {CLIENT_STATUSES.map((s) => (
@@ -155,7 +162,14 @@ export default async function DashboardPage({ searchParams }) {
                       </Link>
                     </td>
                   ))}
-                  <td className="px-5 py-2 text-right font-medium tabular-nums text-stone-900">{row.counts.total}</td>
+                  <td className="px-5 py-2 text-right font-medium tabular-nums">
+                    <Link
+                      href={`/clients${toQueryString({ lembagaId: row.id })}`}
+                      className="text-stone-900 hover:underline"
+                    >
+                      {row.counts.total}
+                    </Link>
+                  </td>
                 </tr>
               ))}
             </tbody>
