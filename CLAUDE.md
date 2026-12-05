@@ -109,5 +109,5 @@ Tahap 1–11 (termasuk 8b, 8c, dan 10b) selesai (lihat SPEC.md bagian 10). Semua
 - Kalau `npm test` tiba-tiba gagal semua dengan `Cannot read properties of undefined (reading 'config')`, jalankan ulang. Sering muncul pada run pertama setelah `npm run build`. Penyebabnya belum diketahui, bukan bug kode
 - Matikan `next dev` sebelum `npm run build`: proses dev mengunci DLL Prisma (`EPERM ... query_engine-windows.dll.node`)
 - Kalau laptop/sesi mati: cek file berisi null byte dan `node_modules/.bin`; perbaiki dengan `rm -rf node_modules && npm ci`
-- Saat membuat endpoint reset: seed harus memakai `TRUNCATE ... RESTART IDENTITY CASCADE` agar id user/lembaga tetap sama (JWT menyimpan id; id baru membuat sesi lama rusak)
+- Seed memakai `TRUNCATE ... RESTART IDENTITY CASCADE` (bukan `deleteMany`), jadi id selalu sama setiap seed ulang: user admin/pengawas/lembaga = 1/2/3, LS 1–8 (SNU = 1), klien 1–200. Jangan kembali ke `deleteMany`: JWT menyimpan id user dan `lembagaId`, id baru membuat sesi lama rusak. Kalau menambah tabel baru, masukkan juga ke daftar TRUNCATE
 - `npm audit`: 4 high dari Prisma CLI (dev only), perbaikannya butuh Prisma 7, sengaja dibiarkan
