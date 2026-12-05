@@ -47,7 +47,7 @@ Aturan aksesnya ditulis sebagai fungsi murni di [`lib/auth/permissions.js`](lib/
 
 ![Dashboard admin](docs/screenshots/dashboard-admin.png)
 
-**Monitoring pelanggaran:** kolom Sanksi (tangga teguran) dan alur tindak lanjut maker-checker.
+**Monitoring pelanggaran:** pengajuan tindak lanjut dari LS yang menunggu peninjauan (setujui/tolak), dengan kolom Sanksi (tangga teguran).
 
 ![Monitoring](docs/screenshots/monitoring.png)
 
@@ -55,7 +55,7 @@ Aturan aksesnya ditulis sebagai fungsi murni di [`lib/auth/permissions.js`](lib/
 
 ![Daftar klien](docs/screenshots/clients.png)
 
-**Detail klien:** tenggat lapor, jadwal penilikan beserta pelanggarannya, dan riwayat teguran.
+**Detail klien (akun lembaga):** tenggat lapor, jadwal penilikan, dan bagian "Pelanggaran dan tindak lanjut" tempat LS mengajukan tindak lanjut, termasuk mengajukan ulang setelah ditolak.
 
 ![Detail klien](docs/screenshots/client-detail.png)
 
