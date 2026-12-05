@@ -1,7 +1,7 @@
 // Export daftar klien ke Excel, mengikuti filter yang sedang aktif di daftar klien
 // (status, cari nama, LS, provinsi, jenis usaha). Format kolomnya sama dengan
 // template impor, jadi file ini bisa diedit lalu diimpor balik dengan mode Perbarui.
-// Semua role boleh; akun lembaga hanya mendapat klien LS-nya (buildClientWhere).
+// Hanya admin (dicek juga di proxy).
 import writeExcelFile from "write-excel-file/node";
 import { requireApiUser } from "@/lib/auth/session";
 import { buildClientWhere, parseClientFilters } from "@/lib/clients/query";
@@ -13,7 +13,7 @@ import prisma from "@/lib/prisma";
 const MAX_EXPORT_ROWS = 5000;
 
 export async function GET(request) {
-  const { user, response } = await requireApiUser();
+  const { user, response } = await requireApiUser(["admin"]);
   if (response) return response;
 
   const filters = parseClientFilters(Object.fromEntries(request.nextUrl.searchParams));
@@ -24,12 +24,7 @@ export async function GET(request) {
       orderBy: [{ name: "asc" }, { id: "asc" }],
       take: MAX_EXPORT_ROWS,
     }),
-    // Daftar LS di sheet Petunjuk juga dibatasi: akun lembaga hanya melihat LS-nya.
-    prisma.lembaga.findMany({
-      where: user.role === "lembaga" ? { id: user.lembagaId } : {},
-      select: { code: true, name: true, isActive: true },
-      orderBy: { code: "asc" },
-    }),
+    prisma.lembaga.findMany({ select: { code: true, name: true, isActive: true }, orderBy: { code: "asc" } }),
   ]);
 
   const buffer = await writeExcelFile(buildClientWorkbook({ clients, lembagas })).toBuffer();

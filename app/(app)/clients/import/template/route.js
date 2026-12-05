@@ -6,7 +6,7 @@ import { buildClientWorkbook } from "@/lib/clients/workbook";
 import prisma from "@/lib/prisma";
 
 export async function GET() {
-  const { response } = await requireApiUser(["admin", "pengawas"]);
+  const { response } = await requireApiUser(["admin"]);
   if (response) return response;
 
   const lembagas = await prisma.lembaga.findMany({ select: { code: true, name: true, isActive: true }, orderBy: { code: "asc" } });

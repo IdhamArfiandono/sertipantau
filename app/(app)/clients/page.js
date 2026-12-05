@@ -5,7 +5,7 @@
 import Form from "next/form";
 import Link from "next/link";
 import { requireUser } from "@/lib/auth/session";
-import { canEditClient, clientScopeWhere } from "@/lib/auth/permissions";
+import { canEditClient, canTransferClients, clientScopeWhere } from "@/lib/auth/permissions";
 import {
   BUSINESS_TYPES,
   BUSINESS_TYPE_LABELS,
@@ -84,29 +84,31 @@ export default async function ClientsPage({ searchParams }) {
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold text-stone-900">Daftar Klien</h1>
         <div className="flex gap-2">
-          {/* Export mengikuti tab dan filter yang sedang aktif (tanpa halaman). */}
-          <a
-            href={`/clients/export${toQueryString(filters, { page: 1 })}`}
-            download
-            className="rounded-md border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-800 hover:bg-stone-50"
-          >
-            Export Excel
-          </a>
-          {canEditClient(user.role) && (
+          {canTransferClients(user.role) && (
             <>
+              {/* Export mengikuti tab dan filter yang sedang aktif (tanpa halaman). */}
+              <a
+                href={`/clients/export${toQueryString(filters, { page: 1 })}`}
+                download
+                className="rounded-md border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-800 hover:bg-stone-50"
+              >
+                Export Excel
+              </a>
               <Link
                 href="/clients/import"
                 className="rounded-md border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-800 hover:bg-stone-50"
               >
                 Impor Excel
               </Link>
-              <Link
-                href="/clients/new"
-                className="rounded-md bg-stone-900 px-4 py-2 text-sm font-medium text-white hover:bg-stone-700"
-              >
-                Tambah Klien
-              </Link>
             </>
+          )}
+          {canEditClient(user.role) && (
+            <Link
+              href="/clients/new"
+              className="rounded-md bg-stone-900 px-4 py-2 text-sm font-medium text-white hover:bg-stone-700"
+            >
+              Tambah Klien
+            </Link>
           )}
         </div>
       </div>

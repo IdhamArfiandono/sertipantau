@@ -9,7 +9,7 @@ export const metadata = { title: "Impor Klien | SertiPantau" };
 export const maxDuration = 60;
 
 export default async function ImportClientsPage() {
-  await requireRole(["admin", "pengawas"]);
+  await requireRole(["admin"]);
 
   return (
     <main className="flex flex-col gap-5">

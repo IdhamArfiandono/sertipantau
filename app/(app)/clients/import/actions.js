@@ -8,12 +8,12 @@
 //    supaya yang tersimpan sama persis dengan yang dilihat di pratinjau.
 // Mode "tambah" membuat klien baru; mode "perbarui" juga memperbarui klien ber-ID.
 // Tidak ada mode yang menghapus klien.
-// Role dicek di setiap action (lapis kedua setelah proxy).
+// Hanya admin; role dicek di setiap action (lapis kedua setelah proxy).
 import { refresh } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { readSheet } from "read-excel-file/node";
 import { getCurrentUser } from "@/lib/auth/session";
-import { canEditClient } from "@/lib/auth/permissions";
+import { canTransferClients } from "@/lib/auth/permissions";
 import {
   IMPORT_MODES,
   MAX_IMPORT_FILE_BYTES,
@@ -86,7 +86,7 @@ function fileErrorMessage(error) {
 
 export async function previewImport(_prevState, formData) {
   const user = await getCurrentUser();
-  if (!user || !canEditClient(user.role)) return DENIED;
+  if (!user || !canTransferClients(user.role)) return DENIED;
 
   const mode = readMode(formData);
   if (!mode) return { error: "Pilih mode impor." };
@@ -122,7 +122,7 @@ export async function previewImport(_prevState, formData) {
 
 export async function confirmImport(_prevState, formData) {
   const user = await getCurrentUser();
-  if (!user || !canEditClient(user.role)) return DENIED;
+  if (!user || !canTransferClients(user.role)) return DENIED;
 
   const mode = readMode(formData);
   if (!mode) return { error: "Mode impor tidak dikenal. Ulangi unggah file." };

@@ -26,8 +26,7 @@ Data demo bersifat bersama: perubahan yang dibuat satu pengunjung terlihat oleh 
 | Daftar & detail klien | ✅ semua LS | ✅ semua LS | ✅ LS sendiri, read-only |
 | Tambah / edit klien | ✅ | ✅ | ❌ |
 | Hapus klien | ✅ | ❌ | ❌ |
-| Export klien ke Excel | ✅ semua LS | ✅ semua LS | ✅ LS sendiri |
-| Impor klien dari Excel (tambah / perbarui) | ✅ | ✅ | ❌ |
+| Export dan impor klien lewat Excel | ✅ | ❌ | ❌ |
 | Terapkan rekomendasi Bekukan / Cabut | ✅ | ✅ | ❌ (hanya melihat) |
 | Halaman Monitoring pelanggaran | ✅ | ✅ | ❌ |
 | Kirim Teguran 1 / Teguran 2 / Bekukan karena pelanggaran | ✅ | ✅ | ❌ |
@@ -97,9 +96,11 @@ Teguran berbeda dengan tindak lanjut: teguran adalah **sanksi** yang dikirim pen
 
 ### Export dan impor Excel
 
-**Export** (semua role): tombol "Export Excel" di daftar klien mengunduh klien sesuai tab dan filter yang sedang aktif. Akun lembaga hanya mendapat klien LS-nya. Formatnya sama dengan template impor, ditambah kolom ID, jadi file ini bisa diedit lalu diimpor balik.
+Export dan impor **hanya untuk admin**.
 
-**Impor** (admin dan pengawas, file `.xlsx` maks 1 MB dan 500 baris) punya dua mode:
+**Export:** tombol "Export Excel" di daftar klien mengunduh klien sesuai tab dan filter yang sedang aktif. Formatnya sama dengan template impor, ditambah kolom ID, jadi file ini bisa diedit lalu diimpor balik.
+
+**Impor** (file `.xlsx` maks 1 MB dan 500 baris) punya dua mode:
 
 | Mode | Baris dengan ID | Baris tanpa ID |
 |---|---|---|
