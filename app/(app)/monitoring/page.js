@@ -1,0 +1,274 @@
+// Monitoring (admin & pengawas): daftar pelanggaran (rule 5.2 dan 5.5),
+// rekomendasi sanksi (5.6), dan alur tindak lanjut pengajuan -> persetujuan.
+// Pelanggaran dihitung saat halaman dibuka (lib/monitoring/violations.js).
+// Filter LS dan jenis usaha di query Prisma; jenis pelanggaran dan status
+// tindak lanjut di JavaScript karena keduanya hasil hitungan (lihat lib/monitoring/query.js).
+import Form from "next/form";
+import Link from "next/link";
+import { requireRole } from "@/lib/auth/session";
+import { ROLES, canReviewResolution } from "@/lib/auth/permissions";
+import { BUSINESS_TYPES, BUSINESS_TYPE_LABELS, CLIENT_STATUS_LABELS, getPagination } from "@/lib/clients/query";
+import {
+  buildMonitoringWhere,
+  countByFollowUp,
+  filterViolations,
+  monitoringQueryString,
+  parseMonitoringFilters,
+} from "@/lib/monitoring/query";
+import { FOLLOW_UP, FOLLOW_UP_LABELS, RESOLUTION_STATUS } from "@/lib/monitoring/resolution";
+import { VIOLATION_KIND_LABELS, buildViolations } from "@/lib/monitoring/violations";
+import { SANCTION } from "@/lib/rules/sanction";
+import { formatDate } from "@/lib/format";
+import { todayKey } from "@/lib/today";
+import prisma from "@/lib/prisma";
+import Badge from "../Badge";
+import FollowUpStatus from "../FollowUpStatus";
+import PendingButton from "../PendingButton";
+import { reviewResolution, submitResolution } from "./actions";
+import { ReviewResolutionForms, SubmitResolutionForm } from "./ResolutionActions";
+
+export const metadata = { title: "Monitoring | SertiPantau" };
+
+const CLIENT_STATUS_TONE = { aktif: "hijau", proses: "biru", beku: "kuning", cabut: "merah" };
+const SANCTION_TONE = {
+  [SANCTION.WARNING_1]: "kuning",
+  [SANCTION.WARNING_2]: "oranye",
+  [SANCTION.SUSPENSION]: "merah",
+};
+
+const FOLLOW_UP_TABS = [
+  { value: "", label: "Semua", countKey: "semua" },
+  { value: FOLLOW_UP.NONE, label: "Belum", countKey: FOLLOW_UP.NONE },
+  { value: FOLLOW_UP.PENDING, label: FOLLOW_UP_LABELS.menunggu, countKey: FOLLOW_UP.PENDING },
+  { value: FOLLOW_UP.REJECTED, label: "Ditolak", countKey: FOLLOW_UP.REJECTED },
+  { value: FOLLOW_UP.DONE, label: "Sudah", countKey: FOLLOW_UP.DONE },
+];
+
+function FollowUpCell({ violation, user, today }) {
+  const { resolution } = violation;
+  const isAdmin = user.role === ROLES.ADMIN;
+  const status = resolution?.status;
+
+  return (
+    <div className="flex flex-col items-start gap-2">
+      {resolution ? <FollowUpStatus resolution={resolution} /> : <span className="text-xs text-stone-400">Belum ada</span>}
+
+      {(!resolution || status === RESOLUTION_STATUS.REJECTED) && (
+        <SubmitResolutionForm
+          action={submitResolution.bind(null, violation.clientId, violation.stage)}
+          isAdmin={isAdmin}
+          today={today}
+          resubmit={status === RESOLUTION_STATUS.REJECTED}
+        />
+      )}
+
+      {status === RESOLUTION_STATUS.SUBMITTED && canReviewResolution(user.role) && (
+        <ReviewResolutionForms
+          approveAction={reviewResolution.bind(null, resolution.id, "approve")}
+          rejectAction={reviewResolution.bind(null, resolution.id, "reject")}
+        />
+      )}
+    </div>
+  );
+}
+
+export default async function MonitoringPage({ searchParams }) {
+  const user = await requireRole([ROLES.ADMIN, ROLES.PENGAWAS]);
+  const filters = parseMonitoringFilters(await searchParams);
+  const today = todayKey();
+
+  const [clients, holidays, lembagaOptions] = await Promise.all([
+    prisma.client.findMany({
+      where: buildMonitoringWhere(filters, user),
+      select: {
+        id: true,
+        name: true,
+        status: true,
+        businessType: true,
+        issuedAt: true,
+        certificateReportedAt: true,
+        lembaga: { select: { name: true } },
+        surveillances: { select: { sequence: true, conductedAt: true, reportedAt: true } },
+        resolutions: {
+          include: { user: { select: { username: true } }, reviewedBy: { select: { username: true } } },
+        },
+      },
+    }),
+    prisma.holiday.findMany({ select: { date: true } }),
+    prisma.lembaga.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
+  ]);
+
+  const all = buildViolations({ clients, holidays: holidays.map((h) => h.date), today });
+  // Angka di tab mengikuti filter jenis/LS/jenis usaha, tanpa filter status tindak lanjut.
+  const counts = countByFollowUp(filterViolations(all, { ...filters, followUp: "" }));
+  const rows = filterViolations(all, filters);
+
+  const { page, totalPages, skip, take } = getPagination(filters.page, rows.length);
+  const pageRows = rows.slice(skip, skip + take);
+  const current = { ...filters, page };
+
+  return (
+    <main className="flex flex-col gap-5">
+      <div>
+        <h1 className="text-2xl font-semibold text-stone-900">Monitoring Pelanggaran</h1>
+        <p className="mt-1 text-sm text-stone-600">
+          Dihitung per {formatDate(today)}. Rekomendasi sanksi berdasarkan lama pelanggaran: sampai 5 hari Teguran 1,
+          sampai 8 hari Teguran 2, lebih dari itu Pembekuan.
+          {user.role === ROLES.PENGAWAS && " Tindak lanjut yang Anda ajukan menunggu persetujuan admin."}
+        </p>
+      </div>
+
+      <nav className="flex flex-wrap gap-1 border-b border-stone-200" aria-label="Status tindak lanjut">
+        {FOLLOW_UP_TABS.map((tab) => {
+          const active = tab.value === filters.followUp;
+          return (
+            <Link
+              key={tab.countKey}
+              href={`/monitoring${monitoringQueryString(current, { followUp: tab.value, page: 1 })}`}
+              aria-current={active ? "page" : undefined}
+              className={`-mb-px border-b-2 px-4 py-2 text-sm ${
+                active
+                  ? "border-stone-900 font-medium text-stone-900"
+                  : "border-transparent text-stone-500 hover:text-stone-800"
+              }`}
+            >
+              {tab.label} <span className="text-stone-400">({counts[tab.countKey]})</span>
+            </Link>
+          );
+        })}
+      </nav>
+
+      <Form action="/monitoring" className="flex flex-wrap items-end gap-3 text-sm">
+        {filters.followUp && <input type="hidden" name="followup" value={filters.followUp} />}
+        <label className="flex flex-col gap-1">
+          <span className="text-stone-600">Jenis pelanggaran</span>
+          <select name="violation" defaultValue={filters.kind} className="rounded-md border border-stone-300 px-3 py-1.5">
+            <option value="">Semua jenis</option>
+            {Object.entries(VIOLATION_KIND_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="text-stone-600">Lembaga Sertifikasi</span>
+          <select
+            name="lembaga"
+            defaultValue={filters.lembagaId ?? ""}
+            className="rounded-md border border-stone-300 px-3 py-1.5"
+          >
+            <option value="">Semua LS</option>
+            {lembagaOptions.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="text-stone-600">Jenis usaha</span>
+          <select
+            name="type"
+            defaultValue={filters.businessType}
+            className="rounded-md border border-stone-300 px-3 py-1.5"
+          >
+            <option value="">Semua jenis</option>
+            {BUSINESS_TYPES.map((type) => (
+              <option key={type} value={type}>
+                {BUSINESS_TYPE_LABELS[type]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <PendingButton
+          pendingText="Memuat..."
+          className="rounded-md border border-stone-300 bg-white px-4 py-1.5 font-medium text-stone-800 hover:bg-stone-100"
+        >
+          Terapkan
+        </PendingButton>
+        <Link href="/monitoring" className="px-2 py-1.5 text-stone-500 hover:text-stone-800">
+          Reset
+        </Link>
+      </Form>
+
+      <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-stone-200 bg-stone-50 text-stone-600 [&_th]:whitespace-nowrap">
+            <tr>
+              <th className="px-4 py-2 font-medium">Klien</th>
+              <th className="px-4 py-2 font-medium">Pelanggaran</th>
+              <th className="px-4 py-2 font-medium">Periode</th>
+              <th className="px-4 py-2 font-medium">Rekomendasi</th>
+              <th className="px-4 py-2 font-medium">Tindak lanjut</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-stone-100 align-top">
+            {pageRows.map((v) => (
+              <tr key={v.key}>
+                <td className="px-4 py-3">
+                  <Link href={`/clients/${v.clientId}`} className="font-medium text-stone-900 hover:underline">
+                    {v.clientName}
+                  </Link>
+                  <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-stone-500">
+                    <Badge tone={CLIENT_STATUS_TONE[v.clientStatus]}>{CLIENT_STATUS_LABELS[v.clientStatus]}</Badge>
+                    {v.lembagaName} · {BUSINESS_TYPE_LABELS[v.businessType]}
+                  </p>
+                </td>
+                <td className="px-4 py-3">
+                  <Badge tone={v.color}>{v.label}</Badge>
+                </td>
+                <td className="whitespace-nowrap px-4 py-3 text-xs text-stone-600">
+                  Sejak {formatDate(v.startDate)}
+                  <br />
+                  {v.endDate ? `Dipenuhi ${formatDate(v.endDate)}` : "Belum dipenuhi"}
+                </td>
+                <td className="whitespace-nowrap px-4 py-3">
+                  {v.followUp === FOLLOW_UP.DONE ? (
+                    <span className="text-xs text-stone-400">{v.sanction}</span>
+                  ) : (
+                    <Badge tone={SANCTION_TONE[v.sanction]}>{v.sanction}</Badge>
+                  )}
+                </td>
+                <td className="px-4 py-3">
+                  <FollowUpCell violation={v} user={user} today={today} />
+                </td>
+              </tr>
+            ))}
+            {pageRows.length === 0 && (
+              <tr>
+                <td colSpan={5} className="px-4 py-8 text-center text-stone-500">
+                  Tidak ada pelanggaran yang cocok dengan filter.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="flex items-center justify-between text-sm text-stone-600">
+        <span>
+          {rows.length} pelanggaran · halaman {page} dari {totalPages}
+        </span>
+        <div className="flex gap-2">
+          {page > 1 && (
+            <Link
+              href={`/monitoring${monitoringQueryString(current, { page: page - 1 })}`}
+              className="rounded-md border border-stone-300 bg-white px-3 py-1.5 hover:bg-stone-100"
+            >
+              Sebelumnya
+            </Link>
+          )}
+          {page < totalPages && (
+            <Link
+              href={`/monitoring${monitoringQueryString(current, { page: page + 1 })}`}
+              className="rounded-md border border-stone-300 bg-white px-3 py-1.5 hover:bg-stone-100"
+            >
+              Berikutnya
+            </Link>
+          )}
+        </div>
+      </div>
+    </main>
+  );
+}

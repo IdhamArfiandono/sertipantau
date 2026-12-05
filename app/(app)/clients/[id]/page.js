@@ -12,6 +12,7 @@ import { formatDate, formatNumber } from "@/lib/format";
 import { todayKey } from "@/lib/today";
 import prisma from "@/lib/prisma";
 import Badge from "../../Badge";
+import FollowUpStatus from "../../FollowUpStatus";
 import { deleteClient } from "../actions";
 import DeleteClientButton from "./DeleteClientButton";
 
@@ -43,17 +44,6 @@ function Item({ label, children }) {
   );
 }
 
-function ResolutionNote({ resolution }) {
-  return (
-    <span className="flex flex-col gap-0.5">
-      <Badge tone="hijau">Sudah ditindaklanjuti</Badge>
-      <span className="text-xs text-stone-500">
-        {formatDate(resolution.resolvedAt)}: {resolution.note}
-      </span>
-    </span>
-  );
-}
-
 export default async function ClientDetailPage({ params, searchParams }) {
   const user = await requireUser();
   const id = parseClientId((await params).id);
@@ -67,7 +57,9 @@ export default async function ClientDetailPage({ params, searchParams }) {
       include: {
         lembaga: { select: { name: true, code: true } },
         surveillances: { orderBy: { sequence: "asc" } },
-        resolutions: { select: { stage: true, resolvedAt: true, note: true } },
+        resolutions: {
+          include: { user: { select: { username: true } }, reviewedBy: { select: { username: true } } },
+        },
       },
     }),
     prisma.holiday.findMany({ select: { date: true } }),
@@ -158,7 +150,7 @@ export default async function ClientDetailPage({ params, searchParams }) {
             </Item>
             {certificate.resolution && (
               <Item label="Tindak lanjut">
-                <ResolutionNote resolution={certificate.resolution} />
+                <FollowUpStatus resolution={certificate.resolution} />
               </Item>
             )}
           </dl>
@@ -201,10 +193,14 @@ export default async function ClientDetailPage({ params, searchParams }) {
                     <td className="py-2 pr-4">{formatDate(s.reportDeadline)}</td>
                     <td className="py-2 pr-4">{formatDate(s.reportedAt)}</td>
                     <td className="py-2">
-                      {s.violation && s.resolution ? (
-                        <ResolutionNote resolution={s.resolution} />
-                      ) : s.violation ? (
-                        <Badge tone={s.violation.color}>{s.violation.label}</Badge>
+                      {s.violation ? (
+                        <span className="flex flex-col items-start gap-1">
+                          {/* Badge pelanggaran tetap tampil sampai tindak lanjut disetujui (SPEC 5.6). */}
+                          {s.resolution?.status !== "disetujui" && (
+                            <Badge tone={s.violation.color}>{s.violation.label}</Badge>
+                          )}
+                          <FollowUpStatus resolution={s.resolution} />
+                        </span>
                       ) : (
                         <span className="text-stone-400">-</span>
                       )}

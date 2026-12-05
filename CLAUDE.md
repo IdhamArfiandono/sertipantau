@@ -49,16 +49,16 @@ Perintah `db:*` membaca `.env.local` lewat `dotenv-cli`. Jangan memakai `npx pri
 
 ## Progress (update per 2026-12-05)
 
-Tahap 1–6 selesai (lihat SPEC.md bagian 10). **Berikutnya: Tahap 7 (Monitoring + tindak lanjut dengan alur pengajuan → persetujuan).** Tahap 8 baru: pemberitahuan sertifikat akan kedaluwarsa
+Tahap 1–7 selesai (lihat SPEC.md bagian 10). **Berikutnya: Tahap 8 (pemberitahuan sertifikat akan kedaluwarsa).**
 
 - Live: https://sertipantau.vercel.app (auto-deploy dari push ke `main` di GitHub `IdhamArfiandono/sertipantau`)
-- Neon sudah dimigrasi dan di-seed (8 LS, 200 klien, 542 penilikan, 34 libur, 5 resolusi, 3 akun `admin`/`pengawas`/`lembaga` password `demo1234`; akun `lembaga` terikat ke "PT Sertifika Nusantara")
+- Neon sudah dimigrasi dan di-seed (8 LS, 200 klien, 540 penilikan, 34 libur, 10 resolusi (5 disetujui, 4 diajukan pengawas, 1 ditolak), 3 akun `admin`/`pengawas`/`lembaga` password `demo1234`; akun `lembaga` terikat ke "PT Sertifika Nusantara")
 - Env Vercel: `DATABASE_URL`, `DIRECT_URL`, `AUTH_SECRET`. Lokal (`.env.local`) juga `AUTH_TRUST_HOST=true`. Jangan menulis `AUTH_URL=""` (kosong membuat login gagal)
 
 ### Struktur yang sudah ada
 - `lib/rules/` business rules murni + test. Tanggal diproses sebagai string `YYYY-MM-DD` (UTC) lewat `lib/rules/dates.js`. Fungsi mengembalikan string tanggal, bukan `Date`
 - `lib/seed/seedDatabase.js` logika seed (dipakai `prisma/seed.js` dan nanti `POST /api/demo/reset`)
-- `lib/auth/permissions.js` aturan akses murni + test: `canAccessPath`, `clientScopeWhere(user)` (lembaga → `{ lembagaId }`, fail closed), `canEditClient`, `canDeleteClient`, `canResolveViolation` (hanya admin), `safeRedirectPath`
+- `lib/auth/permissions.js` aturan akses murni + test: `canAccessPath`, `clientScopeWhere(user)` (lembaga → `{ lembagaId }`, fail closed), `canEditClient`, `canDeleteClient`, `canSubmitResolution` (admin & pengawas), `canReviewResolution` (hanya admin), `safeRedirectPath`
 - `lib/auth/session.js` (server-only): `getCurrentUser`, `requireUser`, `requireRole(roles)` untuk halaman; `requireApiUser(roles)` untuk Route Handler (kembalikan `{ user }` atau `{ response }`)
 - `auth.config.js` (ringan, dipakai proxy; berisi callbacks `jwt`/`session`/`authorized`, `trustHost: true`), `auth.js` (Credentials + Prisma + bcrypt), `proxy.js` (Next 16: pengganti `middleware.js`)
 - `app/login/` (form + Server Action)
@@ -72,7 +72,10 @@ Tahap 1–6 selesai (lihat SPEC.md bagian 10). **Berikutnya: Tahap 7 (Monitoring
 - Param URL daftar klien: `status`, `q`, `lembaga`, `province`, `type`, `page` (dipakai link dari dashboard Tahap 6)
 - Stage `Resolution`: `"sertifikat"` dan `"penilikan_N"`
 - Status/target penilikan di detail dihitung dari rule (bukan kolom `Surveillance.status`/`targetDate`). Edit klien menyinkronkan baris Surveillance (upsert per sequence, hapus sequence berlebih)
-- Menu Monitoring di nav belum ditampilkan; tambahkan di Tahap 7 (khusus admin & pengawas)
+- `lib/monitoring/` fungsi murni + test: `resolution.js` (status `diajukan`/`disetujui`/`ditolak`, `toResolutionView`, `getFollowUpStatus` → `belum`/`menunggu`/`ditolak`/`sudah`, `validateResolutionInput`, `planSubmission`, `planReview`), `violations.js` (`buildViolations`: satu baris per pelanggaran, pakai `buildClientCompliance`), `query.js` (param URL `violation`, `followup`, `lembaga`, `type`, `page`)
+- `app/(app)/monitoring/`: `page.js` (requireRole admin/pengawas, tab status tindak lanjut + filter + pagination), `actions.js` (`submitResolution`, `reviewResolution`; role dicek, pelanggaran dihitung ulang dari DB, `updateMany` bersyarat status untuk race, P2003 = sesi basi, `refresh()`), `ResolutionActions.jsx` (form dalam `<details>`)
+- `app/(app)/FollowUpStatus.jsx`: tampilan status tindak lanjut, dipakai detail klien dan Monitoring
+- Sidebar: menu Monitoring hanya admin & pengawas; admin melihat badge jumlah `diajukan` (`prisma.resolution.count` di layout)
 
 ### Keputusan
 - Tampilan admin: sidebar kiri (permintaan pemilik project)
@@ -80,6 +83,10 @@ Tahap 1–6 selesai (lihat SPEC.md bagian 10). **Berikutnya: Tahap 7 (Monitoring
 - `cacheComponents` dan `partialPrefetching` dimatikan di `next.config.mjs` (semua halaman bergantung sesi)
 - Tindak lanjut pelanggaran: pengawas mengajukan, admin menyetujui/menolak (maker-checker, SPEC 6.4). Admin juga boleh langsung menandai
 - next-auth dikunci ke `5.0.0-beta.32`
+- Monitoring memuat semua klien bersertifikat (aktif, beku, cabut). "Belum Lapor" sertifikat dihitung pelanggaran hanya setelah tenggat lewat
+- Filter LS & jenis usaha di Prisma; jenis pelanggaran, status tindak lanjut, dan pagination Monitoring di JavaScript karena pelanggaran dihitung, tidak disimpan (pengecualian yang disengaja dari konvensi)
+- Rekomendasi sanksi (rule 5.6) = `recommendSanction(mulai, selesai ?? hari ini)`: mulai = tenggat/target, selesai = tanggal lapor/pelaksanaan. Konsisten dengan ambang rule 5.2
+- Pengajuan admin langsung `disetujui` (admin pengaju sekaligus peninjau). Pengajuan ulang setelah ditolak memakai baris yang sama
 - Commit: author `Idham Arfiandono <m.idhamarf@gmail.com>`, **tanpa** baris `Co-Authored-By` Claude
 
 ### Catatan teknis

@@ -36,6 +36,13 @@ enum SurveillanceStatus {
   terlambat
 }
 
+// Alur tindak lanjut (maker-checker): pengawas mengajukan, admin menyetujui/menolak.
+enum ResolutionStatus {
+  diajukan
+  disetujui
+  ditolak
+}
+
 model Lembaga {
   id           Int      @id @default(autoincrement())
   name         String   @unique
@@ -47,13 +54,15 @@ model Lembaga {
 }
 
 model User {
-  id           Int          @id @default(autoincrement())
-  username     String       @unique
-  passwordHash String
-  role         Role
-  lembagaId    Int?
-  lembaga      Lembaga?     @relation(fields: [lembagaId], references: [id])
-  resolutions  Resolution[]
+  id                   Int          @id @default(autoincrement())
+  username             String       @unique
+  passwordHash         String
+  role                 Role
+  lembagaId            Int?
+  lembaga              Lembaga?     @relation(fields: [lembagaId], references: [id])
+  // Dua relasi ke Resolution, jadi masing-masing perlu nama.
+  submittedResolutions Resolution[] @relation("SubmittedResolutions")
+  reviewedResolutions  Resolution[] @relation("ReviewedResolutions")
 }
 
 model Client {
@@ -99,16 +108,23 @@ model Surveillance {
 }
 
 model Resolution {
-  id         Int      @id @default(autoincrement())
-  clientId   Int
-  client     Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  stage      String
-  resolvedAt DateTime @db.Date
-  note       String
-  userId     Int
-  user       User     @relation(fields: [userId], references: [id])
+  id           Int              @id @default(autoincrement())
+  clientId     Int
+  client       Client           @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  stage        String
+  status       ResolutionStatus @default(diajukan)
+  resolvedAt   DateTime         @db.Date
+  note         String
+  // Pengaju (pengawas, atau admin yang langsung menandai).
+  userId       Int
+  user         User             @relation("SubmittedResolutions", fields: [userId], references: [id])
+  reviewedById Int?
+  reviewedBy   User?            @relation("ReviewedResolutions", fields: [reviewedById], references: [id])
+  reviewedAt   DateTime?        @db.Date
+  reviewNote   String?
 
   @@unique([clientId, stage])
+  @@index([status])
 }
 
 model Holiday {

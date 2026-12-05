@@ -3,7 +3,8 @@
 // hanya mengelompokkan halaman yang memakai layout yang sama.
 import { Suspense } from "react";
 import { requireUser } from "@/lib/auth/session";
-import { ROLE_LABELS } from "@/lib/auth/permissions";
+import { ROLES, ROLE_LABELS, canReviewResolution } from "@/lib/auth/permissions";
+import prisma from "@/lib/prisma";
 import LogoutButton from "./LogoutButton";
 import NavigationProgress from "./NavigationProgress";
 import NavLinks from "./NavLinks";
@@ -11,11 +12,22 @@ import NavLinks from "./NavLinks";
 export default async function AppLayout({ children }) {
   const user = await requireUser();
 
-  // Menu Monitoring (khusus admin & pengawas) ditambahkan di Tahap 7.
   const links = [
     { href: "/dashboard", label: "Dashboard", icon: "dashboard" },
     { href: "/clients", label: "Klien", icon: "clients" },
   ];
+  if (user.role === ROLES.ADMIN || user.role === ROLES.PENGAWAS) {
+    // Admin melihat jumlah pengajuan tindak lanjut yang menunggu persetujuannya.
+    const pending = canReviewResolution(user.role)
+      ? await prisma.resolution.count({ where: { status: "diajukan" } })
+      : 0;
+    links.push({
+      href: "/monitoring",
+      label: "Monitoring",
+      icon: "monitoring",
+      badge: pending > 0 ? { count: pending, title: `${pending} pengajuan menunggu persetujuan` } : null,
+    });
+  }
 
   return (
     <div className="flex flex-1 flex-col md:flex-row">

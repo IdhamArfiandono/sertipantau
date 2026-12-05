@@ -34,7 +34,7 @@ export default function NavLinks({ links }) {
 
   return (
     <nav className="flex gap-1 text-sm md:flex-col">
-      {links.map(({ href, label, icon }) => {
+      {links.map(({ href, label, icon, badge }) => {
         const active = pathname === href || pathname.startsWith(`${href}/`);
         return (
           <Link
@@ -47,6 +47,15 @@ export default function NavLinks({ links }) {
           >
             <Icon name={icon} />
             {label}
+            {badge && (
+              <span
+                title={badge.title}
+                className="ml-auto rounded-full bg-orange-500 px-1.5 py-0.5 text-xs font-semibold leading-none text-white"
+              >
+                {badge.count}
+                <span className="sr-only"> ({badge.title})</span>
+              </span>
+            )}
           </Link>
         );
       })}
