@@ -25,6 +25,7 @@ import { todayKey } from "@/lib/today";
 import prisma from "@/lib/prisma";
 import Badge from "../Badge";
 import FollowUpStatus from "../FollowUpStatus";
+import Pagination from "../Pagination";
 import PendingButton from "../PendingButton";
 import { freezeForViolation, reviewResolution, sendWarning, submitResolution } from "./actions";
 import { ReviewResolutionForms, SubmitResolutionForm } from "./ResolutionActions";
@@ -287,29 +288,12 @@ export default async function MonitoringPage({ searchParams }) {
         </table>
       </div>
 
-      <div className="flex items-center justify-between text-sm text-stone-600">
-        <span>
-          {rows.length} pelanggaran · halaman {page} dari {totalPages}
-        </span>
-        <div className="flex gap-2">
-          {page > 1 && (
-            <Link
-              href={`/monitoring${monitoringQueryString(current, { page: page - 1 })}`}
-              className="rounded-md border border-stone-300 bg-white px-3 py-1.5 hover:bg-stone-100"
-            >
-              Sebelumnya
-            </Link>
-          )}
-          {page < totalPages && (
-            <Link
-              href={`/monitoring${monitoringQueryString(current, { page: page + 1 })}`}
-              className="rounded-md border border-stone-300 bg-white px-3 py-1.5 hover:bg-stone-100"
-            >
-              Berikutnya
-            </Link>
-          )}
-        </div>
-      </div>
+      <Pagination
+        page={page}
+        totalPages={totalPages}
+        hrefFor={(p) => `/monitoring${monitoringQueryString(current, { page: p })}`}
+        summary={`${rows.length} pelanggaran · halaman ${page} dari ${totalPages}`}
+      />
     </main>
   );
 }

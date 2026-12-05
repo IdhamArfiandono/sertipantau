@@ -21,6 +21,7 @@ import { getClientExpiry } from "@/lib/rules/expiry";
 import { todayKey } from "@/lib/today";
 import prisma from "@/lib/prisma";
 import ExpiryBadge from "../ExpiryBadge";
+import Pagination from "../Pagination";
 import PendingButton from "../PendingButton";
 
 export const metadata = { title: "Klien | SertiPantau" };
@@ -260,29 +261,12 @@ export default async function ClientsPage({ searchParams }) {
         </table>
       </div>
 
-      <div className="flex items-center justify-between text-sm text-stone-600">
-        <span>
-          {total} klien · halaman {page} dari {totalPages}
-        </span>
-        <div className="flex gap-2">
-          {page > 1 && (
-            <Link
-              href={`/clients${toQueryString(current, { page: page - 1 })}`}
-              className="rounded-md border border-stone-300 bg-white px-3 py-1.5 hover:bg-stone-100"
-            >
-              Sebelumnya
-            </Link>
-          )}
-          {page < totalPages && (
-            <Link
-              href={`/clients${toQueryString(current, { page: page + 1 })}`}
-              className="rounded-md border border-stone-300 bg-white px-3 py-1.5 hover:bg-stone-100"
-            >
-              Berikutnya
-            </Link>
-          )}
-        </div>
-      </div>
+      <Pagination
+        page={page}
+        totalPages={totalPages}
+        hrefFor={(p) => `/clients${toQueryString(current, { page: p })}`}
+        summary={`${total} klien · halaman ${page} dari ${totalPages}`}
+      />
     </main>
   );
 }
