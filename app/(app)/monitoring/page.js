@@ -172,7 +172,7 @@ export default async function MonitoringPage({ searchParams }) {
               key={tab.countKey}
               href={`/monitoring${monitoringQueryString(current, { followUp: tab.value, page: 1 })}`}
               aria-current={active ? "page" : undefined}
-              className={`-mb-px border-b-2 px-4 py-2 text-sm ${
+              className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm sm:px-4 ${
                 active
                   ? "border-stone-900 font-medium text-stone-900"
                   : "border-transparent text-stone-500 hover:text-stone-800"
@@ -239,7 +239,8 @@ export default async function MonitoringPage({ searchParams }) {
       </Form>
 
       <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white">
-        <table className="w-full text-left text-sm">
+        {/* min-w: di layar sempit tabel di-scroll ke samping, bukan kolomnya dijepit. */}
+        <table className="w-full min-w-[60rem] text-left text-sm">
           <thead className="border-b border-stone-200 bg-stone-50 text-stone-600 [&_th]:whitespace-nowrap">
             <tr>
               <th className="px-4 py-2 font-medium">Klien</th>

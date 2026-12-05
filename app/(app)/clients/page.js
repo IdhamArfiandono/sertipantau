@@ -82,9 +82,9 @@ export default async function ClientsPage({ searchParams }) {
 
   return (
     <main className="flex flex-col gap-5">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold text-stone-900">Daftar Klien</h1>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {canTransferClients(user.role) && (
             <>
               {/* Export mengikuti tab dan filter yang sedang aktif (tanpa halaman). */}
@@ -120,7 +120,7 @@ export default async function ClientsPage({ searchParams }) {
         </p>
       )}
 
-      <nav className="flex gap-1 border-b border-stone-200" aria-label="Status klien">
+      <nav className="flex flex-wrap gap-1 border-b border-stone-200" aria-label="Status klien">
         {CLIENT_STATUSES.map((status) => {
           const active = status === filters.status;
           return (
@@ -128,7 +128,7 @@ export default async function ClientsPage({ searchParams }) {
               key={status}
               href={`/clients${toQueryString(current, { status, page: 1 })}`}
               aria-current={active ? "page" : undefined}
-              className={`-mb-px border-b-2 px-4 py-2 text-sm ${
+              className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm sm:px-4 ${
                 active
                   ? "border-stone-900 font-medium text-stone-900"
                   : "border-transparent text-stone-500 hover:text-stone-800"
@@ -215,7 +215,8 @@ export default async function ClientsPage({ searchParams }) {
       </Form>
 
       <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white">
-        <table className="w-full text-left text-sm [&_td:not(:first-child)]:whitespace-nowrap [&_th]:whitespace-nowrap">
+        {/* min-w: di layar sempit tabel di-scroll ke samping, bukan kolomnya dijepit. */}
+        <table className="w-full min-w-[56rem] text-left text-sm [&_td:not(:first-child)]:whitespace-nowrap [&_th]:whitespace-nowrap">
           <thead className="border-b border-stone-200 bg-stone-50 text-stone-600">
             <tr>
               <th className="px-4 py-2 font-medium">Nama klien</th>

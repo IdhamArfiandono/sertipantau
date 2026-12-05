@@ -18,7 +18,8 @@ export default function WarningList({ warnings, markReadAction = null, showClien
         const unread = !w.readAt;
         return (
           <li key={w.id} className={`flex flex-wrap items-start justify-between gap-3 py-3 ${unread && markReadAction ? "bg-orange-50/50" : ""}`}>
-            <div className="min-w-0 flex-1">
+            {/* basis-64: di layar sempit tombol "Tandai dibaca" turun ke bawah teks. */}
+            <div className="min-w-0 flex-1 basis-64">
               <p className="flex flex-wrap items-center gap-2 text-sm">
                 <Badge tone={w.level === "teguran_2" ? "oranye" : "kuning"}>{w.levelLabel}</Badge>
                 {showClient && w.client && (

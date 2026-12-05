@@ -35,7 +35,7 @@ const toCountRows = (rows) => rows.map((r) => ({ ...r, count: r._count._all }));
 
 function ExpiryList({ title, description, clients, empty }) {
   return (
-    <div className="flex flex-col">
+    <div className="flex min-w-0 flex-col">
       <h3 className="text-sm font-semibold text-stone-900">
         {title} <span className="font-normal text-stone-400">({clients.length})</span>
       </h3>
@@ -45,7 +45,7 @@ function ExpiryList({ title, description, clients, empty }) {
       ) : (
         <ul className="max-h-72 divide-y divide-stone-100 overflow-y-auto">
           {clients.map((c) => (
-            <li key={c.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+            <li key={c.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2 text-sm">
               <div className="min-w-0">
                 <Link href={`/clients/${c.id}`} className="block truncate font-medium text-stone-900 hover:underline">
                   {c.name}
@@ -229,7 +229,7 @@ export default async function DashboardPage({ searchParams }) {
             {recommendations.map((c) => {
               const r = c.recommendation;
               return (
-                <li key={c.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                <li key={c.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2 text-sm">
                   <div className="min-w-0">
                     <Link href={`/clients/${c.id}`} className="block truncate font-medium text-stone-900 hover:underline">
                       {c.name}

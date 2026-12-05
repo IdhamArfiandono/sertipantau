@@ -34,7 +34,9 @@ export default function NavLinks({ links }) {
   const pathname = usePathname();
 
   return (
-    <nav className="flex gap-1 text-sm md:flex-col">
+    // Mobile: bar atas, tiap menu satu kolom sama lebar (ikon di atas label) supaya
+    // tiga menu + badge muat di layar 320px. Desktop (md): daftar vertikal di sidebar.
+    <nav className="flex gap-1 text-xs md:flex-col md:text-sm">
       {links.map(({ href, label, icon, badge }) => {
         const active = pathname === href || pathname.startsWith(`${href}/`);
         return (
@@ -42,16 +44,29 @@ export default function NavLinks({ links }) {
             key={href}
             href={href}
             aria-current={active ? "page" : undefined}
-            className={`flex items-center gap-3 rounded-md px-3 py-2 ${
+            className={`flex min-w-0 flex-1 flex-col items-center gap-1 rounded-md px-1 py-2 md:flex-none md:flex-row md:gap-3 md:px-3 ${
               active ? "bg-stone-700 font-medium text-white" : "text-stone-300 hover:bg-stone-800 hover:text-white"
             }`}
           >
-            <Icon name={icon} />
-            {label}
+            <span className="relative">
+              <Icon name={icon} />
+              {/* Badge versi mobile: menempel di pojok ikon. */}
+              {badge && (
+                <span
+                  title={badge.title}
+                  className="absolute -top-2 left-3 rounded-full bg-orange-500 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white md:hidden"
+                >
+                  {badge.count}
+                  <span className="sr-only"> ({badge.title})</span>
+                </span>
+              )}
+            </span>
+            <span className="max-w-full truncate">{label}</span>
+            {/* Badge versi desktop: di ujung kanan menu. Hanya satu versi yang tampil. */}
             {badge && (
               <span
                 title={badge.title}
-                className="ml-auto rounded-full bg-orange-500 px-1.5 py-0.5 text-xs font-semibold leading-none text-white"
+                className="ml-auto hidden rounded-full bg-orange-500 px-1.5 py-0.5 text-xs font-semibold leading-none text-white md:inline"
               >
                 {badge.count}
                 <span className="sr-only"> ({badge.title})</span>
