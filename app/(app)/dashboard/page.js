@@ -4,7 +4,7 @@
 // Pemberitahuan sertifikat akan kedaluwarsa (rule 5.7) dihitung saat halaman dibuka.
 import Link from "next/link";
 import { requireUser } from "@/lib/auth/session";
-import { canEditClient, clientScopeWhere } from "@/lib/auth/permissions";
+import { canApplySanction, clientScopeWhere } from "@/lib/auth/permissions";
 import { expiringClientsWhere, groupExpiringClients } from "@/lib/clients/expiry";
 import { statusRecommendationWhere } from "@/lib/clients/status";
 import { notificationsWhere, stageLabel, toWarningView } from "@/lib/monitoring/warnings";
@@ -136,7 +136,7 @@ export default async function DashboardPage({ searchParams }) {
     .map((c) => ({ ...c, recommendation: recommendStatusChange(c, today) }))
     .filter((c) => c.recommendation)
     .sort((a, b) => b.recommendation.days - a.recommendation.days);
-  const canApply = canEditClient(user.role);
+  const canApply = canApplySanction(user.role);
 
   return (
     <main className="flex flex-col gap-6">

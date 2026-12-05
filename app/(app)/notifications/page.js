@@ -32,6 +32,9 @@ export default async function NotificationsPage() {
           <p className="mt-1 text-sm text-stone-600">
             Teguran dari otoritas untuk klien LS Anda. {unread} belum dibaca dari {warnings.length} teguran.
           </p>
+          <p className="mt-1 text-sm text-stone-600">
+            Buka nama klien untuk mengajukan tindak lanjut pelanggarannya.
+          </p>
         </div>
         {unread > 0 && <MarkReadButton action={markAllWarningsRead} label="Tandai semua dibaca" />}
       </div>

@@ -9,7 +9,7 @@ import { refresh } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { getCurrentUser } from "@/lib/auth/session";
 import {
-  canEditClient,
+  canApplySanction,
   canReviewResolution,
   canSendWarning,
   canSubmitResolution,
@@ -77,8 +77,10 @@ async function findViolation(user, clientId, stage, today) {
 }
 
 /**
- * Ajukan tindak lanjut. Pengawas -> "diajukan"; admin -> langsung "disetujui".
- * Dipakai lewat submitResolution.bind(null, clientId, stage) bersama useActionState.
+ * Ajukan tindak lanjut. Lembaga -> "diajukan"; admin -> langsung "disetujui".
+ * Dipakai lewat submitResolution.bind(null, clientId, stage) bersama useActionState,
+ * dari Monitoring (admin) dan detail klien (lembaga). Untuk lembaga, findViolation
+ * memakai clientScopeWhere, jadi klien LS lain tidak bisa diajukan.
  */
 export async function submitResolution(clientId, stage, _prevState, formData) {
   const user = await getCurrentUser();
@@ -125,7 +127,7 @@ export async function submitResolution(clientId, stage, _prevState, formData) {
 }
 
 /**
- * Admin menyetujui atau menolak pengajuan.
+ * Pengawas atau admin menyetujui atau menolak pengajuan (bukan pengajuannya sendiri).
  * Dipakai lewat reviewResolution.bind(null, resolutionId, "approve" | "reject").
  */
 export async function reviewResolution(resolutionId, decision, _prevState, formData) {
@@ -137,7 +139,7 @@ export async function reviewResolution(resolutionId, decision, _prevState, formD
   const reviewNote = str(formData?.get("reviewNote"));
   const existing = await prisma.resolution.findUnique({
     where: { id: resolutionId },
-    select: { id: true, status: true },
+    select: { id: true, status: true, userId: true },
   });
 
   const plan = planReview({ existing, role: user.role, userId, decision, reviewNote, today: todayKey() });
@@ -213,7 +215,7 @@ export async function sendWarning(clientId, stage, level, _prevState, formData) 
  */
 export async function freezeForViolation(clientId, stage) {
   const user = await getCurrentUser();
-  if (!user || !canEditClient(user.role)) return DENIED;
+  if (!user || !canApplySanction(user.role)) return DENIED;
   if (!Number.isInteger(clientId) || !isValidStage(stage)) return { error: "Pelanggaran tidak ditemukan." };
 
   const today = todayKey();

@@ -29,9 +29,11 @@ Catatan teknis Vercel: backend jalan sebagai serverless function (tidak ada work
 
 | Role | Akses |
 |---|---|
-| `admin` | Semua halaman. Boleh tambah/edit/hapus klien, **menyetujui atau menolak** pengajuan tindak lanjut, dan langsung menandai pelanggaran sudah ditindaklanjuti |
-| `pengawas` | Lihat semua data, tambah/edit klien, halaman Monitoring, **mengajukan** tindak lanjut pelanggaran ke admin |
-| `lembaga` | Read-only, **hanya data LS miliknya** (filter by `lembagaId`) |
+| `admin` | Semua halaman. Pengelola data: satu-satunya yang boleh tambah/edit/hapus klien. Boleh **menyetujui atau menolak** pengajuan tindak lanjut, dan langsung menandai pelanggaran sudah ditindaklanjuti |
+| `pengawas` | **Penilai** *(Tahap 11)*: lihat semua data, halaman Monitoring, kirim teguran, terapkan Bekukan/Cabut, **menyetujui atau menolak** pengajuan tindak lanjut dari LS. Tidak boleh tambah/edit klien dan tidak mengajukan tindak lanjut |
+| `lembaga` | **Pelapor** *(Tahap 11)*: hanya data LS miliknya (filter by `lembagaId`). Data klien read-only; boleh **mengajukan** tindak lanjut pelanggaran kliennya dari detail klien |
+
+Pemisahan peran *(Tahap 11, keputusan pemilik project)*: pengawas tidak boleh mengubah data klien, karena tanggal lapor dan penilikan menentukan pelanggaran yang ia nilai sendiri (mengedit tanggal = melewati maker-checker). Pengaju tidak boleh meninjau pengajuannya sendiri.
 
 Cek role di dua tempat: **middleware** (proteksi halaman) dan **di setiap Route Handler / Server Action** (proteksi data). Role `lembaga` harus selalu di-scope di query, jangan hanya disembunyikan di UI.
 
@@ -159,18 +161,19 @@ Teguran dikirim pengawas atau admin **tanpa persetujuan admin**. Teguran adalah 
    - Tab status (Aktif, Dalam Proses, Beku, Cabut)
    - Search nama, filter LS / provinsi / jenis usaha, pagination di query (Prisma `skip`/`take`)
    - Halaman detail klien: data, tenggat pelaporan, jadwal penilikan beserta statusnya
-   - Tambah / edit / hapus untuk `admin` dan `pengawas` (hapus hanya `admin`)
+   - Tambah / edit / hapus hanya `admin` *(Tahap 11; sebelumnya pengawas juga boleh tambah/edit)*
+   - *(Tahap 11)* Bagian "Pelanggaran dan tindak lanjut" di detail klien: pelanggaran yang sama dengan Monitoring beserta status tindak lanjutnya. Akun `lembaga` mengajukan tindak lanjut (tanggal + catatan) dari sini, termasuk mengajukan ulang setelah ditolak (alasan penolakan terlihat)
 4. **Monitoring** (`/monitoring`, admin & pengawas)
    - Daftar pelanggaran dari rule 5.2 dan 5.5, badge status, kolom Sanksi (rule 5.9): riwayat teguran (dikirim, dibaca LS), tombol "Kirim Teguran 1/2" (pesan bisa diubah) atau "Bekukan" (dengan konfirmasi)
    - Filter: jenis pelanggaran, jenis usaha, LS
    - **Alur tindak lanjut (maker-checker):**
-     1. Pengawas menekan "Ajukan tindak lanjut" (tanggal + catatan) → status `diajukan`
-     2. Admin menyetujui (→ `disetujui`) atau menolak dengan catatan alasan (→ `ditolak`)
+     1. Lembaga menekan "Ajukan tindak lanjut" di detail klien (tanggal + catatan) → status `diajukan` *(Tahap 11; sebelumnya pengawas yang mengajukan)*
+     2. Pengawas atau admin menyetujui (→ `disetujui`) atau menolak dengan catatan alasan (→ `ditolak`). Pengaju tidak boleh meninjau pengajuannya sendiri
      3. Pengajuan yang ditolak boleh diajukan ulang: baris yang sama kembali ke `diajukan`, catatan penolakan lama dikosongkan
      4. Admin boleh langsung menandai "Sudah ditindaklanjuti" tanpa pengajuan (langsung `disetujui`)
    - Filter tambahan: status tindak lanjut (belum, menunggu persetujuan, ditolak, sudah)
-   - Admin melihat jumlah pengajuan yang menunggu persetujuan di menu Monitoring (sidebar)
-   - Role dicek di Server Action: mengajukan = admin & pengawas; menyetujui/menolak = hanya admin
+   - Admin dan pengawas melihat jumlah pengajuan yang menunggu persetujuan di menu Monitoring (sidebar)
+   - Role dicek di Server Action: mengajukan = lembaga (klien LS-nya, di-scope `lembagaId`) & admin; menyetujui/menolak = admin & pengawas
 5. **Pemberitahuan sertifikat akan kedaluwarsa** *(Tahap 8)*
    - Dihitung saat halaman dibuka dengan rule 5.7. **Tanpa email dan tanpa scheduler** (batas Vercel)
    - Dashboard: daftar "Segera Kedaluwarsa" (≤ 90 hari) dan "Kedaluwarsa" (sudah lewat tapi status masih aktif), urut dari yang paling dekat
@@ -180,6 +183,7 @@ Teguran dikirim pengawas atau admin **tanpa persetujuan admin**. Teguran adalah 
    - *(Tahap 8b)* Rekomendasi perubahan status (rule 5.8): daftar di dashboard dan banner di detail klien. Tombol "Bekukan sekarang" / "Cabut sekarang" (dengan konfirmasi) untuk `admin` dan `pengawas`; `lembaga` hanya melihat
 6. **Pemberitahuan teguran untuk lembaga** (`/notifications`, khusus `lembaga`) *(Tahap 8c)*
    - Daftar teguran untuk klien LS-nya (belum dibaca di atas), tombol "Tandai dibaca" / "Tandai semua dibaca". Membuka halaman tidak mengubah status baca
+   - Halaman Pemberitahuan mengarahkan lembaga ke detail klien untuk mengajukan tindak lanjut *(Tahap 11)*
    - Dashboard lembaga: kotak "Teguran belum dibaca" di paling atas (maks 5) + link ke halaman Pemberitahuan
    - Sidebar: badge jumlah belum dibaca. Tanpa email/push (batas Vercel)
    - Detail klien (semua role): "Riwayat teguran"
@@ -200,7 +204,7 @@ Teguran dikirim pengawas atau admin **tanpa persetujuan admin**. Teguran adalah 
 - ±200 klien tersebar di semua status. Tanggalnya **sengaja diatur** agar setiap kategori muncul: Tepat Waktu, Teguran 1, Teguran 2, Beku, Cabut, Belum Lapor, serta tiap jenis pelanggaran penilikan
 - Libur nasional tahun berjalan dan tahun lalu
 - Akun: `admin` / `pengawas` / `lembaga` dengan password `demo1234` (yang `lembaga` terikat ke satu LS)
-- Tindak lanjut: beberapa `disetujui`, beberapa `diajukan` (supaya admin langsung punya pengajuan untuk diproses), dan satu `ditolak`
+- Tindak lanjut: beberapa `disetujui` (ditandai langsung admin), beberapa `diajukan` oleh akun `lembaga` untuk klien LS-nya (supaya pengawas/admin langsung punya pengajuan untuk ditinjau), dan satu `ditolak` pengawas
 - Beberapa klien aktif dengan `expiresAt` dalam 90 hari ke depan dan satu yang sudah lewat, supaya pemberitahuan kedaluwarsa muncul
 - Klien beku punya `frozenAt` (sebagian besar < 60 hari, dua > 60 hari) dan satu klien aktif kedaluwarsa > 30 hari, supaya rekomendasi Bekukan dan Cabut muncul
 - Teguran: LS akun lembaga punya teguran belum dibaca (termasuk satu Teguran 2), satu pelanggaran LS lain sudah Teguran 1 + 2 (tombol Bekukan muncul), beberapa Teguran 1 sudah dibaca. Semua menempel ke pelanggaran aktif
@@ -238,3 +242,4 @@ Status per 2026-12-05: ✅ selesai, ⏭️ berikutnya. Catatan teknis dan keputu
 9. ✅ Polish: README (akun demo, tabel hak akses per role, catatan data fiktif), screenshot di `docs/screenshots/`
 10. ✅ *(Opsional)* Import Excel sederhana (pratinjau → konfirmasi, template dari `/clients/import/template`)
     - 10b. ✅ Export Excel (ikut filter) + impor mode Tambah/Perbarui, keduanya hanya admin (kolom ID), cek duplikat nama+LS, aturan LS nonaktif
+11. ✅ Pemisahan peran: lembaga = pelapor (mengajukan tindak lanjut dari detail klien), pengawas = penilai (meninjau pengajuan, teguran, Bekukan/Cabut; tidak edit klien), admin = pengelola data + keputusan akhir. Pengaju tidak boleh meninjau pengajuannya sendiri

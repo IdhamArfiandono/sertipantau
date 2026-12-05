@@ -12,9 +12,9 @@ Semua akun memakai password **`demo1234`**.
 
 | Username | Role | Catatan |
 |---|---|---|
-| `admin` | Admin | Akses penuh, menyetujui atau menolak tindak lanjut |
-| `pengawas` | Pengawas | Mengelola klien, mengirim teguran, mengajukan tindak lanjut |
-| `lembaga` | Lembaga Sertifikasi | Hanya melihat data **PT Sertifika Nusantara** |
+| `admin` | Admin | Pengelola data (satu-satunya yang mengubah data klien) dan pemberi keputusan akhir |
+| `pengawas` | Pengawas | Penilai: meninjau pengajuan tindak lanjut, mengirim teguran, membekukan/mencabut |
+| `lembaga` | Lembaga Sertifikasi | Pelapor: data **PT Sertifika Nusantara** saja, mengajukan tindak lanjut pelanggaran kliennya |
 
 Data demo bersifat bersama: perubahan yang dibuat satu pengunjung terlihat oleh pengunjung lain.
 
@@ -24,14 +24,14 @@ Data demo bersifat bersama: perubahan yang dibuat satu pengunjung terlihat oleh 
 |---|:-:|:-:|:-:|
 | Dashboard (kartu status, grafik, tabel per LS, pemberitahuan kedaluwarsa) | ✅ semua LS | ✅ semua LS | ✅ LS sendiri |
 | Daftar & detail klien | ✅ semua LS | ✅ semua LS | ✅ LS sendiri, read-only |
-| Tambah / edit klien | ✅ | ✅ | ❌ |
+| Tambah / edit klien | ✅ | ❌ | ❌ |
 | Hapus klien | ✅ | ❌ | ❌ |
 | Export dan impor klien lewat Excel | ✅ | ❌ | ❌ |
 | Terapkan rekomendasi Bekukan / Cabut | ✅ | ✅ | ❌ (hanya melihat) |
 | Halaman Monitoring pelanggaran | ✅ | ✅ | ❌ |
 | Kirim Teguran 1 / Teguran 2 / Bekukan karena pelanggaran | ✅ | ✅ | ❌ |
-| Ajukan tindak lanjut pelanggaran | ✅ (langsung disetujui) | ✅ (menunggu admin) | ❌ |
-| Setujui / tolak pengajuan tindak lanjut | ✅ | ❌ | ❌ |
+| Ajukan tindak lanjut pelanggaran (dari detail klien) | ✅ (langsung disetujui) | ❌ | ✅ klien LS sendiri (menunggu peninjauan) |
+| Setujui / tolak pengajuan tindak lanjut | ✅ | ✅ | ❌ |
 | Halaman Pemberitahuan teguran | ❌ | ❌ | ✅ |
 
 Otorisasi dicek di dua lapis:
@@ -87,12 +87,16 @@ Test mencakup kasus tepi seperti tenggat yang jatuh di akhir pekan atau libur be
 
 ### Alur tindak lanjut (maker-checker)
 
-1. Pengawas mengajukan tindak lanjut sebuah pelanggaran (tanggal + catatan). Statusnya menjadi `diajukan`.
-2. Admin menyetujui (`disetujui`, kasus ditutup) atau menolak dengan alasan (`ditolak`).
-3. Pengajuan yang ditolak boleh diajukan ulang.
+Peran dipisah: **lembaga melapor, pengawas menilai, admin mengelola data**.
+
+1. Lembaga mengajukan tindak lanjut sebuah pelanggaran dari halaman detail klien (tanggal + catatan). Statusnya menjadi `diajukan`.
+2. Pengawas atau admin menyetujui (`disetujui`, kasus ditutup) atau menolak dengan alasan (`ditolak`). Pengaju tidak bisa meninjau pengajuannya sendiri.
+3. Pengajuan yang ditolak boleh diajukan ulang; lembaga melihat alasan penolakannya.
 4. Admin boleh langsung menandai pelanggaran sudah ditindaklanjuti.
 
-Teguran berbeda dengan tindak lanjut: teguran adalah **sanksi** yang dikirim pengawas atau admin tanpa persetujuan, dan pelanggarannya tetap terbuka. Tindak lanjut adalah **penutupan kasus** dan selalu lewat persetujuan admin.
+Pengawas sengaja **tidak boleh mengubah data klien**. Pelanggaran dihitung dari tanggal lapor dan tanggal penilikan; kalau penilai bisa mengubah tanggal itu, ia bisa menghapus pelanggaran tanpa persetujuan siapa pun.
+
+Teguran berbeda dengan tindak lanjut: teguran adalah **sanksi** yang dikirim pengawas atau admin tanpa persetujuan, dan pelanggarannya tetap terbuka. Tindak lanjut adalah **penutupan kasus** dan selalu lewat peninjauan pihak lain.
 
 ### Export dan impor Excel
 

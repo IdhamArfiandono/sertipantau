@@ -7,7 +7,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { Prisma } from "@prisma/client";
 import { getCurrentUser } from "@/lib/auth/session";
-import { canDeleteClient, canEditClient, clientScopeWhere } from "@/lib/auth/permissions";
+import { canApplySanction, canDeleteClient, canEditClient, clientScopeWhere } from "@/lib/auth/permissions";
 import { checkStatusTransition, nextFrozenAt, startsNewCertificationCycle } from "@/lib/clients/status";
 import { inactiveLembagaError, validateClientInput } from "@/lib/clients/validate";
 import { recommendStatusChange } from "@/lib/rules/status";
@@ -183,7 +183,7 @@ export async function deleteClient(clientId) {
  */
 export async function applyStatusRecommendation(clientId, target) {
   const user = await getCurrentUser();
-  if (!user || !canEditClient(user.role)) return DENIED;
+  if (!user || !canApplySanction(user.role)) return DENIED;
   if (!Number.isInteger(clientId)) return { error: "Klien tidak ditemukan." };
 
   const client = await prisma.client.findFirst({

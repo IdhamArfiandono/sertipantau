@@ -9,7 +9,7 @@ import { parseClientId } from "@/lib/clients/query";
 export const metadata = { title: "Edit Klien | SertiPantau" };
 
 export default async function EditClientPage({ params }) {
-  await requireRole(["admin", "pengawas"]);
+  await requireRole(["admin"]);
   const id = parseClientId((await params).id);
   if (!id) notFound();
 

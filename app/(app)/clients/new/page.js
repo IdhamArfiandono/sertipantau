@@ -6,7 +6,7 @@ import { EMPTY_CLIENT_VALUES, loadClientFormOptions, selectableLembagas } from "
 export const metadata = { title: "Tambah Klien | SertiPantau" };
 
 export default async function NewClientPage() {
-  await requireRole(["admin", "pengawas"]);
+  await requireRole(["admin"]);
   const options = await loadClientFormOptions();
 
   return (

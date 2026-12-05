@@ -127,7 +127,7 @@ model Resolution {
   status       ResolutionStatus @default(diajukan)
   resolvedAt   DateTime         @db.Date
   note         String
-  // Pengaju (pengawas, atau admin yang langsung menandai).
+  // Pengaju (lembaga, atau admin yang langsung menandai). Peninjau: pengawas/admin, bukan pengaju.
   userId       Int
   user         User             @relation("SubmittedResolutions", fields: [userId], references: [id])
   reviewedById Int?

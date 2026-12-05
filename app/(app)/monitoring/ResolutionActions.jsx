@@ -1,6 +1,7 @@
 "use client";
 
-// Form tindak lanjut di tabel Monitoring. Client Component karena memakai
+// Form tindak lanjut (Monitoring untuk admin, detail klien untuk lembaga) dan
+// form peninjauan (pengawas & admin). Client Component karena memakai
 // useActionState untuk menampilkan pesan error dari Server Action.
 // Pengecekan role dan validasi sesungguhnya tetap di server (actions.js).
 import { useActionState } from "react";
@@ -16,7 +17,7 @@ function ErrorText({ children }) {
 }
 
 /**
- * Pengawas: "Ajukan tindak lanjut". Admin: "Tandai sudah ditindaklanjuti" (langsung disetujui).
+ * Lembaga: "Ajukan tindak lanjut". Admin: "Tandai sudah ditindaklanjuti" (langsung disetujui).
  * @param {{ action: Function, isAdmin: boolean, today: string, resubmit: boolean }} props
  */
 export function SubmitResolutionForm({ action, isAdmin, today, resubmit }) {
@@ -48,7 +49,11 @@ export function SubmitResolutionForm({ action, isAdmin, today, resubmit }) {
             rows={3}
             maxLength={500}
             defaultValue={values.note ?? ""}
-            placeholder="Mis. teguran tertulis sudah dikirim ke LS"
+            placeholder={
+              isAdmin
+                ? "Mis. LS sudah menyampaikan laporan yang terlambat"
+                : "Mis. laporan penilikan sudah dikirim ke otoritas"
+            }
             aria-invalid={state.errors?.note ? true : undefined}
             className={inputClass}
             required
@@ -68,7 +73,7 @@ export function SubmitResolutionForm({ action, isAdmin, today, resubmit }) {
 }
 
 /**
- * Admin meninjau pengajuan: setujui, atau tolak dengan alasan.
+ * Pengawas atau admin meninjau pengajuan: setujui, atau tolak dengan alasan.
  * @param {{ approveAction: Function, rejectAction: Function }} props
  */
 export function ReviewResolutionForms({ approveAction, rejectAction }) {

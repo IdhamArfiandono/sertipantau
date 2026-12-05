@@ -1,13 +1,13 @@
 // Monitoring (admin & pengawas): daftar pelanggaran (rule 5.2 dan 5.5),
-// tangga sanksi (5.9: Teguran 1 -> Teguran 2 -> Bekukan), dan alur tindak
-// lanjut pengajuan -> persetujuan.
+// tangga sanksi (5.9: Teguran 1 -> Teguran 2 -> Bekukan), dan peninjauan
+// tindak lanjut yang diajukan LS dari detail klien (maker-checker).
 // Pelanggaran dihitung saat halaman dibuka (lib/monitoring/violations.js).
 // Filter LS dan jenis usaha di query Prisma; jenis pelanggaran dan status
 // tindak lanjut di JavaScript karena keduanya hasil hitungan (lihat lib/monitoring/query.js).
 import Form from "next/form";
 import Link from "next/link";
 import { requireRole } from "@/lib/auth/session";
-import { ROLES, canEditClient, canReviewResolution, canSendWarning } from "@/lib/auth/permissions";
+import { ROLES, canApplySanction, canReviewResolution, canSendWarning, canSubmitResolution } from "@/lib/auth/permissions";
 import { BUSINESS_TYPES, BUSINESS_TYPE_LABELS, CLIENT_STATUS_LABELS, getPagination } from "@/lib/clients/query";
 import {
   buildMonitoringWhere,
@@ -74,7 +74,7 @@ function SanctionCell({ violation, user }) {
           })}
         />
       )}
-      {nextStep === SANCTION_STEP.FREEZE && canEditClient(user.role) && (
+      {nextStep === SANCTION_STEP.FREEZE && canApplySanction(user.role) && (
         <FreezeButton
           action={freezeForViolation.bind(null, violation.clientId, violation.stage)}
           clientName={violation.clientName}
@@ -93,7 +93,9 @@ function FollowUpCell({ violation, user, today }) {
     <div className="flex flex-col items-start gap-2">
       {resolution ? <FollowUpStatus resolution={resolution} /> : <span className="text-xs text-stone-400">Belum ada</span>}
 
-      {(!resolution || status === RESOLUTION_STATUS.REJECTED) && (
+      {/* Di Monitoring hanya admin yang bisa mengajukan (langsung menandai);
+          lembaga mengajukan dari detail klien, pengawas murni penilai. */}
+      {(!resolution || status === RESOLUTION_STATUS.REJECTED) && canSubmitResolution(user.role) && (
         <SubmitResolutionForm
           action={submitResolution.bind(null, violation.clientId, violation.stage)}
           isAdmin={isAdmin}
@@ -102,7 +104,9 @@ function FollowUpCell({ violation, user, today }) {
         />
       )}
 
-      {status === RESOLUTION_STATUS.SUBMITTED && canReviewResolution(user.role) && (
+      {status === RESOLUTION_STATUS.SUBMITTED &&
+        canReviewResolution(user.role) &&
+        resolution.submittedById !== Number(user.id) && (
         <ReviewResolutionForms
           approveAction={reviewResolution.bind(null, resolution.id, "approve")}
           rejectAction={reviewResolution.bind(null, resolution.id, "reject")}
@@ -154,9 +158,8 @@ export default async function MonitoringPage({ searchParams }) {
         <h1 className="text-2xl font-semibold text-stone-900">Monitoring Pelanggaran</h1>
         <p className="mt-1 text-sm text-stone-600">
           Dihitung per {formatDate(today)}. Sanksi bertingkat per pelanggaran: Teguran 1, Teguran 2, lalu
-          Pembekuan (setelah beku lebih dari 60 hari muncul rekomendasi Cabut). Tindak lanjut yang disetujui admin
-          menutup kasus di tahap mana pun.
-          {user.role === ROLES.PENGAWAS && " Tindak lanjut yang Anda ajukan menunggu persetujuan admin."}
+          Pembekuan (setelah beku lebih dari 60 hari muncul rekomendasi Cabut). Tindak lanjut diajukan LS dari detail
+          klien; setelah disetujui pengawas atau admin, kasus ditutup di tahap mana pun.
         </p>
       </div>
 

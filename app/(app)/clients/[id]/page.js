@@ -4,12 +4,21 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth/session";
-import { canDeleteClient, canEditClient, clientScopeWhere } from "@/lib/auth/permissions";
+import {
+  ROLES,
+  canApplySanction,
+  canDeleteClient,
+  canEditClient,
+  canSubmitResolution,
+  clientScopeWhere,
+} from "@/lib/auth/permissions";
 import { buildClientCompliance } from "@/lib/clients/compliance";
 import { BUSINESS_TYPE_LABELS, CLIENT_STATUS_LABELS, parseClientId } from "@/lib/clients/query";
 import { getClientExpiry } from "@/lib/rules/expiry";
 import { REPORT_STATUS } from "@/lib/rules/reporting";
 import { recommendStatusChange } from "@/lib/rules/status";
+import { RESOLUTION_STATUS } from "@/lib/monitoring/resolution";
+import { buildViolations } from "@/lib/monitoring/violations";
 import { stageLabel, toWarningView } from "@/lib/monitoring/warnings";
 import { formatDate, formatNumber } from "@/lib/format";
 import { todayKey } from "@/lib/today";
@@ -19,6 +28,8 @@ import ExpiryBadge from "../../ExpiryBadge";
 import FollowUpStatus from "../../FollowUpStatus";
 import StatusRecommendation from "../../StatusRecommendation";
 import WarningList from "../../WarningList";
+import { submitResolution } from "../../monitoring/actions";
+import { SubmitResolutionForm } from "../../monitoring/ResolutionActions";
 import { applyStatusRecommendation, deleteClient } from "../actions";
 import DeleteClientButton from "./DeleteClientButton";
 
@@ -77,13 +88,17 @@ export default async function ClientDetailPage({ params, searchParams }) {
   if (!client) notFound();
 
   const today = todayKey();
+  const holidayDates = holidays.map((h) => h.date);
   const { certificate, surveillances } = buildClientCompliance({
     client,
     surveillances: client.surveillances,
     resolutions: client.resolutions,
-    holidays: holidays.map((h) => h.date),
+    holidays: holidayDates,
     today,
   });
+  // Pelanggaran yang sama dengan Monitoring, untuk bagian "Pelanggaran dan tindak lanjut".
+  const violations = buildViolations({ clients: [client], holidays: holidayDates, today });
+  const canSubmit = canSubmitResolution(user.role);
 
   const expiry = getClientExpiry(client, today);
   const recommendation = recommendStatusChange(client, today);
@@ -126,7 +141,7 @@ export default async function ClientDetailPage({ params, searchParams }) {
           recommendation={recommendation}
           clientName={client.name}
           action={
-            canEditClient(user.role) ? applyStatusRecommendation.bind(null, client.id, recommendation.to) : null
+            canApplySanction(user.role) ? applyStatusRecommendation.bind(null, client.id, recommendation.to) : null
           }
         />
       )}
@@ -238,6 +253,45 @@ export default async function ClientDetailPage({ params, searchParams }) {
           </div>
         )}
       </section>
+
+      {violations.length > 0 && (
+        <section className="rounded-xl border border-stone-200 bg-white p-5">
+          <h2 className="mb-1 font-semibold text-stone-900">Pelanggaran dan tindak lanjut</h2>
+          <p className="mb-4 text-xs text-stone-500">
+            {user.role === ROLES.LEMBAGA
+              ? "Ajukan tindak lanjut untuk setiap pelanggaran. Pengajuan ditinjau pengawas atau admin; pelanggaran dianggap selesai setelah disetujui."
+              : "Pengajuan tindak lanjut dari LS ditinjau di halaman Monitoring."}
+          </p>
+          <ul className="divide-y divide-stone-100">
+            {violations.map((v) => {
+              const status = v.resolution?.status;
+              return (
+                <li key={v.key} className="flex flex-wrap items-start justify-between gap-3 py-3">
+                  <div className="flex flex-col items-start gap-1">
+                    <p className="flex flex-wrap items-center gap-2 text-sm">
+                      <span className="font-medium text-stone-900">{stageLabel(v.stage)}</span>
+                      {status !== RESOLUTION_STATUS.APPROVED && <Badge tone={v.color}>{v.label}</Badge>}
+                    </p>
+                    {v.resolution ? (
+                      <FollowUpStatus resolution={v.resolution} />
+                    ) : (
+                      <span className="text-xs text-stone-500">Belum ada tindak lanjut</span>
+                    )}
+                  </div>
+                  {canSubmit && (!v.resolution || status === RESOLUTION_STATUS.REJECTED) && (
+                    <SubmitResolutionForm
+                      action={submitResolution.bind(null, client.id, v.stage)}
+                      isAdmin={user.role === ROLES.ADMIN}
+                      today={today}
+                      resubmit={status === RESOLUTION_STATUS.REJECTED}
+                    />
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
       <section className="rounded-xl border border-stone-200 bg-white p-5">
         <h2 className="mb-1 font-semibold text-stone-900">Riwayat teguran</h2>
