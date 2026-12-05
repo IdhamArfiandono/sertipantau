@@ -24,7 +24,12 @@ export async function GET(request) {
       orderBy: [{ name: "asc" }, { id: "asc" }],
       take: MAX_EXPORT_ROWS,
     }),
-    prisma.lembaga.findMany({ select: { code: true, name: true, isActive: true }, orderBy: { code: "asc" } }),
+    // Daftar LS di sheet Petunjuk juga dibatasi: akun lembaga hanya melihat LS-nya.
+    prisma.lembaga.findMany({
+      where: user.role === "lembaga" ? { id: user.lembagaId } : {},
+      select: { code: true, name: true, isActive: true },
+      orderBy: { code: "asc" },
+    }),
   ]);
 
   const buffer = await writeExcelFile(buildClientWorkbook({ clients, lembagas })).toBuffer();
